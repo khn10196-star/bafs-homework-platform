@@ -11,19 +11,21 @@ import {
   orderBy,
   Firestore,
 } from 'firebase/firestore';
-import { getStorage, ref, uploadString, getDownloadURL, FirebaseStorage } from 'firebase/storage';
 import { Assignment, Submission } from '../types';
 
 const ASSIGNMENTS_KEY = 'bafs_hw_assignments_v1';
 const SUBMISSIONS_KEY = 'bafs_hw_submissions_v1';
 
+// Public Firebase Web App config for dedicated CMACCK BAFS Homework project (cmacck-bafs-homework)
 const firebaseConfig = {
-  apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
-  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
-  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID,
-  storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET,
-  messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID,
-  appId: import.meta.env.VITE_FIREBASE_APP_ID,
+  apiKey: import.meta.env.VITE_FIREBASE_API_KEY || 'AIzaSyDnlZL6jnhrEPbeWDpOy7RmBHwjQmqW0kY',
+  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN || 'cmacck-bafs-homework.firebaseapp.com',
+  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID || 'cmacck-bafs-homework',
+  storageBucket:
+    import.meta.env.VITE_FIREBASE_STORAGE_BUCKET || 'cmacck-bafs-homework.firebasestorage.app',
+  messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID || '877760208481',
+  appId:
+    import.meta.env.VITE_FIREBASE_APP_ID || '1:877760208481:web:bab5f00c526aef75df1420',
 };
 
 export const isFirebaseConfigured = Boolean(
@@ -32,12 +34,10 @@ export const isFirebaseConfigured = Boolean(
 
 let app: FirebaseApp | null = null;
 let db: Firestore | null = null;
-let storage: FirebaseStorage | null = null;
 
 if (isFirebaseConfigured) {
   app = initializeApp(firebaseConfig);
   db = getFirestore(app);
-  storage = getStorage(app);
 }
 
 const SAMPLE_ASSIGNMENTS: Assignment[] = [
@@ -130,149 +130,6 @@ const SAMPLE_SUBMISSIONS: Submission[] = [
       gradedAt: '2026-12-10T14:20:05.000Z',
     },
   },
-  {
-    id: 'sub-demo-2',
-    assignmentId: 'asg-acct-01',
-    assignmentCode: 'BAFS-4A-01',
-    studentClass: '4A',
-    studentNo: '05',
-    studentName: '林嘉欣',
-    images: [],
-    submittedAt: '2026-12-10T15:05:00.000Z',
-    grading: {
-      totalScore: 7.5,
-      maxScore: 10,
-      overallFeedback: '基本概念不俗，但第 2 題誤將賖購寫成「應收帳款」，另外第 3 題支票付款應記「銀行存款」而非「現金」。',
-      strengths: ['第 1 題東主資本分錄全對'],
-      weaknesses: ['混淆應付帳款與應收帳款', '以支票付款時誤用現金科目'],
-      questions: [
-        {
-          questionNo: 'Q1',
-          status: 'correct',
-          score: 3,
-          maxScore: 3,
-          studentAnswerRecognized: '借：銀行存款 $80,000；貸：資本 $80,000',
-          mistakeExplanation: '作答正確。',
-          correctAnswer: '借：銀行存款 $80,000；貸：資本 $80,000',
-          bafsConceptTag: '東主資本分錄',
-        },
-        {
-          questionNo: 'Q2',
-          status: 'partial',
-          score: 1.5,
-          maxScore: 3,
-          studentAnswerRecognized: '借：購貨 $12,000；貸：應收帳款 $12,000',
-          mistakeExplanation: '賖購貨品屬於欠供應商款項（負債增加），貸方應為「應付帳款」，而非「應收帳款」。',
-          correctAnswer: '借：購貨 $12,000；貸：應付帳款－大華貿易 $12,000',
-          bafsConceptTag: '應付帳款 vs 應收帳款',
-        },
-        {
-          questionNo: 'Q3',
-          status: 'partial',
-          score: 3,
-          maxScore: 4,
-          studentAnswerRecognized: '借：租金 $6,500；貸：現金 $6,500',
-          mistakeExplanation: '題目指明「以支票支付」，因此貸方應記「銀行存款」，而非「現金」。',
-          correctAnswer: '借：租金 $6,500；貸：銀行存款 $6,500',
-          bafsConceptTag: '銀行存款 vs 現金',
-        },
-      ],
-      gradedBy: 'demo-simulator',
-      gradedAt: '2026-12-10T15:05:06.000Z',
-    },
-  },
-  {
-    id: 'sub-demo-3',
-    assignmentId: 'asg-acct-01',
-    assignmentCode: 'BAFS-4A-01',
-    studentClass: '4A',
-    studentNo: '12',
-    studentName: '黃浩然',
-    images: [],
-    submittedAt: '2026-12-10T16:40:00.000Z',
-    grading: {
-      totalScore: 4,
-      maxScore: 10,
-      overallFeedback: '你需要重點複習借貸方向規則！第 1 及第 2 題均出現借貸方向掉轉的情況，建議重新溫習「資產與費用增加記借方；負債與資本增加記貸方」。',
-      strengths: ['第 3 題租金支出完全正確'],
-      weaknesses: ['複式記帳借貸方向掉轉', '混淆應付帳款與應收帳款'],
-      questions: [
-        {
-          questionNo: 'Q1',
-          status: 'wrong',
-          score: 0,
-          maxScore: 3,
-          studentAnswerRecognized: '借：資本 $80,000；貸：銀行存款 $80,000',
-          mistakeExplanation: '借貸方向完全掉轉！銀行存款（資產）增加應記借方，資本增加應記貸方。',
-          correctAnswer: '借：銀行存款 $80,000；貸：資本 $80,000',
-          bafsConceptTag: '複式記帳方向',
-        },
-        {
-          questionNo: 'Q2',
-          status: 'wrong',
-          score: 0,
-          maxScore: 3,
-          studentAnswerRecognized: '借：應收帳款 $12,000；貸：購貨 $12,000',
-          mistakeExplanation: '購貨屬於開支／貨品增加，應記借方；且賖購對象為供應商，應貸記「應付帳款」。',
-          correctAnswer: '借：購貨 $12,000；貸：應付帳款－大華貿易 $12,000',
-          bafsConceptTag: '應付帳款 vs 應收帳款',
-        },
-        {
-          questionNo: 'Q3',
-          status: 'correct',
-          score: 4,
-          maxScore: 4,
-          studentAnswerRecognized: '借：租金 $6,500；貸：銀行存款 $6,500',
-          mistakeExplanation: '作答正確！',
-          correctAnswer: '借：租金 $6,500；貸：銀行存款 $6,500',
-          bafsConceptTag: '費用支出分錄',
-        },
-      ],
-      gradedBy: 'demo-simulator',
-      gradedAt: '2026-12-10T16:40:04.000Z',
-    },
-  },
-  {
-    id: 'sub-demo-4',
-    assignmentId: 'asg-mgmt-01',
-    assignmentCode: 'BAFS-5B-02',
-    studentClass: '5B',
-    studentNo: '03',
-    studentName: '張詠詩',
-    images: [],
-    submittedAt: '2026-12-10T17:12:00.000Z',
-    grading: {
-      totalScore: 8,
-      maxScore: 10,
-      overallFeedback: '商業管理概念準確，第 1 題完整取滿分；第 2 題「控制」部分若能補充比較實際營業額與預算目標的具體動作可取滿分。',
-      strengths: ['準確運用有限債務責任與獨立法人地位', '有結合咖啡店個案作答'],
-      weaknesses: ['「控制」職能欠缺糾正偏差步驟'],
-      questions: [
-        {
-          questionNo: 'Q1',
-          status: 'correct',
-          score: 4,
-          maxScore: 4,
-          studentAnswerRecognized: '有限公司具有限債務責任及較易透過發行股份籌集資金。',
-          mistakeExplanation: '作答正確，概念與解釋齊備。',
-          correctAnswer: '有限債務責任（2分）、獨立法人地位／較易集資（2分）',
-          bafsConceptTag: '企業擁有權類型',
-        },
-        {
-          questionNo: 'Q2',
-          status: 'partial',
-          score: 4,
-          maxScore: 6,
-          studentAnswerRecognized: '計劃是訂立咖啡店開業目標及排更表；控制是監督員工表現。',
-          mistakeExplanation: '「計劃」解釋清楚（3分）；「控制」只提監督（1分），欠缺「比較實際表現與標準並採取糾正行動」。',
-          correctAnswer: '控制應包含量度實際銷售額、與目標比較及作出糾正措施。',
-          bafsConceptTag: '管理職能（個案應用）',
-        },
-      ],
-      gradedBy: 'demo-simulator',
-      gradedAt: '2026-12-10T17:12:05.000Z',
-    },
-  },
 ];
 
 function ensureSeededLocal(): void {
@@ -286,9 +143,20 @@ function ensureSeededLocal(): void {
 
 export async function listAssignments(): Promise<Assignment[]> {
   if (db) {
-    const q = query(collection(db, 'assignments'), orderBy('createdAt', 'desc'));
-    const snap = await getDocs(q);
-    return snap.docs.map((d) => d.data() as Assignment);
+    try {
+      const q = query(collection(db, 'assignments'), orderBy('createdAt', 'desc'));
+      const snap = await getDocs(q);
+      if (snap.empty) {
+        // Auto-seed 2 BAFS sample assignments on brand-new Firestore DB
+        for (const asg of SAMPLE_ASSIGNMENTS) {
+          await setDoc(doc(db, 'assignments', asg.id), asg);
+        }
+        return SAMPLE_ASSIGNMENTS;
+      }
+      return snap.docs.map((d) => d.data() as Assignment);
+    } catch (err) {
+      console.warn('Firestore listAssignments fallback to local:', err);
+    }
   }
   ensureSeededLocal();
   const raw = localStorage.getItem(ASSIGNMENTS_KEY);
@@ -322,31 +190,41 @@ export async function deleteAssignment(assignmentId: string): Promise<void> {
 
 export async function listSubmissions(): Promise<Submission[]> {
   if (db) {
-    const q = query(collection(db, 'submissions'), orderBy('submittedAt', 'desc'));
-    const snap = await getDocs(q);
-    return snap.docs.map((d) => d.data() as Submission);
+    try {
+      const q = query(collection(db, 'submissions'), orderBy('submittedAt', 'desc'));
+      const snap = await getDocs(q);
+      return snap.docs.map((d) => d.data() as Submission);
+    } catch (err) {
+      console.warn('Firestore listSubmissions fallback to local:', err);
+    }
   }
   ensureSeededLocal();
   const raw = localStorage.getItem(SUBMISSIONS_KEY);
   return raw ? (JSON.parse(raw) as Submission[]) : [];
 }
 
+/**
+ * Spark-free-tier friendly image packaging:
+ * Stores compressed JPEG data URLs directly inside Firestore document
+ * (ensuring total payload stays safely under Firestore's 1 MiB document cap).
+ */
 export async function uploadHomeworkImages(
-  assignmentCode: string,
-  submissionId: string,
+  _assignmentCode: string,
+  _submissionId: string,
   dataUrls: string[]
 ): Promise<string[]> {
-  if (storage) {
-    const urls: string[] = [];
-    for (let i = 0; i < dataUrls.length; i++) {
-      const storageRef = ref(storage, `submissions/${assignmentCode}/${submissionId}_p${i + 1}.jpg`);
-      await uploadString(storageRef, dataUrls[i], 'data_url');
-      urls.push(await getDownloadURL(storageRef));
+  const MAX_TOTAL_CHARS = 780_000; // ~780KB safe margin under 1 MiB Firestore limit
+  const kept: string[] = [];
+  let total = 0;
+  for (const url of dataUrls) {
+    if (total + url.length <= MAX_TOTAL_CHARS) {
+      kept.push(url);
+      total += url.length;
+    } else {
+      break;
     }
-    return urls;
   }
-  // In local demo mode, store compressed data URLs directly (trim if huge)
-  return dataUrls;
+  return kept;
 }
 
 export async function saveSubmission(submission: Submission): Promise<void> {
@@ -360,7 +238,6 @@ export async function saveSubmission(submission: Submission): Promise<void> {
   try {
     localStorage.setItem(SUBMISSIONS_KEY, JSON.stringify(list));
   } catch {
-    // If localStorage quota is exceeded by large images, keep metadata + first thumbnail
     const compact = list.map((s, idx) => (idx > 5 ? { ...s, images: [] } : s));
     localStorage.setItem(SUBMISSIONS_KEY, JSON.stringify(compact));
   }

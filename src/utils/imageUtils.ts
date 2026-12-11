@@ -7,12 +7,13 @@ export interface CompressedImage {
 
 /**
  * Compresses mobile/iPad camera photos on-device using Canvas so multi-page
- * handwritten BAFS worksheets upload quickly while keeping handwriting crisp.
+ * handwritten BAFS worksheets upload fast and fit comfortably inside Firestore
+ * (Spark free tier, no paid Storage required) while keeping handwriting crisp.
  */
 export async function compressHomeworkImage(
   file: File,
-  maxDimension = 1600,
-  quality = 0.82
+  maxDimension = 1100,
+  quality = 0.72
 ): Promise<CompressedImage> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
