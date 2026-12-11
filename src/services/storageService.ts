@@ -1,16 +1,5 @@
 import { initializeApp, FirebaseApp } from 'firebase/app';
-import {
-  getFirestore,
-  collection,
-  getDocs,
-  setDoc,
-  doc,
-  updateDoc,
-  deleteDoc,
-  query,
-  orderBy,
-  Firestore,
-} from 'firebase/firestore';
+import { getDatabase, ref, get, set, update, remove, Database } from 'firebase/database';
 import { Assignment, Submission } from '../types';
 
 const ASSIGNMENTS_KEY = 'bafs_hw_assignments_v1';
@@ -20,6 +9,9 @@ const SUBMISSIONS_KEY = 'bafs_hw_submissions_v1';
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY || 'AIzaSyDnlZL6jnhrEPbeWDpOy7RmBHwjQmqW0kY',
   authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN || 'cmacck-bafs-homework.firebaseapp.com',
+  databaseURL:
+    import.meta.env.VITE_FIREBASE_DATABASE_URL ||
+    'https://cmacck-bafs-homework-default-rtdb.asia-southeast1.firebasedatabase.app',
   projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID || 'cmacck-bafs-homework',
   storageBucket:
     import.meta.env.VITE_FIREBASE_STORAGE_BUCKET || 'cmacck-bafs-homework.firebasestorage.app',
@@ -29,15 +21,15 @@ const firebaseConfig = {
 };
 
 export const isFirebaseConfigured = Boolean(
-  firebaseConfig.apiKey && firebaseConfig.projectId
+  firebaseConfig.apiKey && firebaseConfig.databaseURL
 );
 
 let app: FirebaseApp | null = null;
-let db: Firestore | null = null;
+let rtdb: Database | null = null;
 
 if (isFirebaseConfigured) {
   app = initializeApp(firebaseConfig);
-  db = getFirestore(app);
+  rtdb = getDatabase(app);
 }
 
 const SAMPLE_ASSIGNMENTS: Assignment[] = [
@@ -76,86 +68,32 @@ Q2 (6分): 計劃（3分）：訂立明確目標（如首季營業額）及資�
   },
 ];
 
-const SAMPLE_SUBMISSIONS: Submission[] = [
-  {
-    id: 'sub-demo-1',
-    assignmentId: 'asg-acct-01',
-    assignmentCode: 'BAFS-4A-01',
-    studentClass: '4A',
-    studentNo: '01',
-    studentName: '陳子朗',
-    images: [],
-    submittedAt: '2026-12-10T14:20:00.000Z',
-    teacherReviewed: true,
-    teacherComment: '表現出色，分錄格式規範！',
-    grading: {
-      totalScore: 10,
-      maxScore: 10,
-      overallFeedback: '全卷表現非常優秀！三題分錄的借貸方向、科目名稱及金額皆完全準確。',
-      strengths: ['完全掌握資產、負債、資本及費用的借貸規則', '準確區分銀行存款與現金'],
-      weaknesses: [],
-      questions: [
-        {
-          questionNo: 'Q1',
-          status: 'correct',
-          score: 3,
-          maxScore: 3,
-          studentAnswerRecognized: '借：銀行存款 $80,000；貸：資本 $80,000',
-          mistakeExplanation: '作答正確，步驟清晰。',
-          correctAnswer: '借：銀行存款 $80,000；貸：資本 $80,000',
-          bafsConceptTag: '東主資本分錄',
-        },
-        {
-          questionNo: 'Q2',
-          status: 'correct',
-          score: 3,
-          maxScore: 3,
-          studentAnswerRecognized: '借：購貨 $12,000；貸：應付帳款－大華貿易 $12,000',
-          mistakeExplanation: '作答正確，清楚標註供應商名稱。',
-          correctAnswer: '借：購貨 $12,000；貸：應付帳款－大華貿易 $12,000',
-          bafsConceptTag: '應付帳款 vs 應收帳款',
-        },
-        {
-          questionNo: 'Q3',
-          status: 'correct',
-          score: 4,
-          maxScore: 4,
-          studentAnswerRecognized: '借：租金 $6,500；貸：銀行存款 $6,500',
-          mistakeExplanation: '作答正確。',
-          correctAnswer: '借：租金 $6,500；貸：銀行存款 $6,500',
-          bafsConceptTag: '費用支出分錄',
-        },
-      ],
-      gradedBy: 'demo-simulator',
-      gradedAt: '2026-12-10T14:20:05.000Z',
-    },
-  },
-];
-
 function ensureSeededLocal(): void {
   if (!localStorage.getItem(ASSIGNMENTS_KEY)) {
     localStorage.setItem(ASSIGNMENTS_KEY, JSON.stringify(SAMPLE_ASSIGNMENTS));
   }
   if (!localStorage.getItem(SUBMISSIONS_KEY)) {
-    localStorage.setItem(SUBMISSIONS_KEY, JSON.stringify(SAMPLE_SUBMISSIONS));
+    localStorage.setItem(SUBMISSIONS_KEY, JSON.stringify([]));
   }
 }
 
 export async function listAssignments(): Promise<Assignment[]> {
-  if (db) {
+  if (rtdb) {
     try {
-      const q = query(collection(db, 'assignments'), orderBy('createdAt', 'desc'));
-      const snap = await getDocs(q);
-      if (snap.empty) {
-        // Auto-seed 2 BAFS sample assignments on brand-new Firestore DB
+      const snap = await get(ref(rtdb, 'assignments'));
+      if (!snap.exists()) {
+        // Auto-seed 2 BAFS sample assignments on brand-new Realtime Database
+        const seedObj: Record<string, Assignment> = {};
         for (const asg of SAMPLE_ASSIGNMENTS) {
-          await setDoc(doc(db, 'assignments', asg.id), asg);
+          seedObj[asg.id] = asg;
         }
+        await set(ref(rtdb, 'assignments'), seedObj);
         return SAMPLE_ASSIGNMENTS;
       }
-      return snap.docs.map((d) => d.data() as Assignment);
+      const val = snap.val() as Record<string, Assignment>;
+      return Object.values(val).sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
     } catch (err) {
-      console.warn('Firestore listAssignments fallback to local:', err);
+      console.warn('RTDB listAssignments fallback to local:', err);
     }
   }
   ensureSeededLocal();
@@ -164,8 +102,8 @@ export async function listAssignments(): Promise<Assignment[]> {
 }
 
 export async function saveAssignment(assignment: Assignment): Promise<void> {
-  if (db) {
-    await setDoc(doc(db, 'assignments', assignment.id), assignment);
+  if (rtdb) {
+    await set(ref(rtdb, `assignments/${assignment.id}`), assignment);
     return;
   }
   ensureSeededLocal();
@@ -180,8 +118,8 @@ export async function saveAssignment(assignment: Assignment): Promise<void> {
 }
 
 export async function deleteAssignment(assignmentId: string): Promise<void> {
-  if (db) {
-    await deleteDoc(doc(db, 'assignments', assignmentId));
+  if (rtdb) {
+    await remove(ref(rtdb, `assignments/${assignmentId}`));
     return;
   }
   const list = (await listAssignments()).filter((a) => a.id !== assignmentId);
@@ -189,13 +127,25 @@ export async function deleteAssignment(assignmentId: string): Promise<void> {
 }
 
 export async function listSubmissions(): Promise<Submission[]> {
-  if (db) {
+  if (rtdb) {
     try {
-      const q = query(collection(db, 'submissions'), orderBy('submittedAt', 'desc'));
-      const snap = await getDocs(q);
-      return snap.docs.map((d) => d.data() as Submission);
+      const snap = await get(ref(rtdb, 'submissions'));
+      if (!snap.exists()) return [];
+      const val = snap.val() as Record<string, Submission>;
+      return Object.values(val)
+        .map((s) => ({
+          ...s,
+          images: Array.isArray(s.images) ? s.images : [],
+          grading: {
+            ...s.grading,
+            strengths: Array.isArray(s.grading?.strengths) ? s.grading.strengths : [],
+            weaknesses: Array.isArray(s.grading?.weaknesses) ? s.grading.weaknesses : [],
+            questions: Array.isArray(s.grading?.questions) ? s.grading.questions : [],
+          },
+        }))
+        .sort((a, b) => (b.submittedAt || '').localeCompare(a.submittedAt || ''));
     } catch (err) {
-      console.warn('Firestore listSubmissions fallback to local:', err);
+      console.warn('RTDB listSubmissions fallback to local:', err);
     }
   }
   ensureSeededLocal();
@@ -204,32 +154,22 @@ export async function listSubmissions(): Promise<Submission[]> {
 }
 
 /**
- * Spark-free-tier friendly image packaging:
- * Stores compressed JPEG data URLs directly inside Firestore document
- * (ensuring total payload stays safely under Firestore's 1 MiB document cap).
+ * Spark-free-tier friendly image packaging for Realtime Database:
+ * Keeps compressed JPEG data URLs safely sized for fast multi-device sync.
  */
 export async function uploadHomeworkImages(
   _assignmentCode: string,
   _submissionId: string,
   dataUrls: string[]
 ): Promise<string[]> {
-  const MAX_TOTAL_CHARS = 780_000; // ~780KB safe margin under 1 MiB Firestore limit
-  const kept: string[] = [];
-  let total = 0;
-  for (const url of dataUrls) {
-    if (total + url.length <= MAX_TOTAL_CHARS) {
-      kept.push(url);
-      total += url.length;
-    } else {
-      break;
-    }
-  }
-  return kept;
+  return dataUrls.slice(0, 6);
 }
 
 export async function saveSubmission(submission: Submission): Promise<void> {
-  if (db) {
-    await setDoc(doc(db, 'submissions', submission.id), submission);
+  if (rtdb) {
+    // Firebase RTDB does not accept undefined fields
+    const clean = JSON.parse(JSON.stringify(submission));
+    await set(ref(rtdb, `submissions/${submission.id}`), clean);
     return;
   }
   ensureSeededLocal();
@@ -247,8 +187,9 @@ export async function updateSubmissionReview(
   submissionId: string,
   patch: { teacherReviewed: boolean; teacherOverrideScore?: number; teacherComment?: string }
 ): Promise<void> {
-  if (db) {
-    await updateDoc(doc(db, 'submissions', submissionId), patch);
+  if (rtdb) {
+    const cleanPatch = JSON.parse(JSON.stringify(patch));
+    await update(ref(rtdb, `submissions/${submissionId}`), cleanPatch);
     return;
   }
   const list = await listSubmissions();
