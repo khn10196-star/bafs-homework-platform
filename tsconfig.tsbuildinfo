@@ -1,0 +1,1 @@
+{"root":["./src/App.tsx","./src/main.tsx","./src/types.ts","./src/vite-env.d.ts","./src/components/ClassReportView.tsx","./src/components/SettingsModal.tsx","./src/components/StudentPortal.tsx","./src/components/TeacherDashboard.tsx","./src/services/aiGrader.ts","./src/services/storageService.ts","./src/utils/imageUtils.ts","./src/utils/reportUtils.ts"],"version":"5.9.3"}

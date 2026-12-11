@@ -1,0 +1,20 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Assignments: students can read by code; teachers (authenticated) can create/edit/delete
+    match /assignments/{assignmentId} {
+      allow read: if true;
+      allow write: if request.auth != null;
+    }
+
+    // Submissions: students can create their own submission (zero-registration quick mode);
+    // teachers (authenticated) can read all, update review overrides, and delete
+    match /submissions/{submissionId} {
+      allow create: if request.resource.data.keys().hasAll([
+        'assignmentId', 'assignmentCode', 'studentClass', 'studentNo', 'studentName', 'submittedAt'
+      ]);
+      allow read: if true;
+      allow update, delete: if request.auth != null;
+    }
+  }
+}

@@ -1,0 +1,183 @@
+import * as XLSX from 'xlsx';
+import { Assignment, ClassReportStats, Submission } from '../types';
+
+export function getEffectiveScore(sub: Submission): number {
+  return typeof sub.teacherOverrideScore === 'number'
+    ? sub.teacherOverrideScore
+    : sub.grading.totalScore;
+}
+
+export function buildClassReportStats(
+  assignment: Assignment,
+  allSubmissions: Submission[]
+): ClassReportStats {
+  const subs = allSubmissions.filter((s) => s.assignmentId === assignment.id);
+  const submittedCount = subs.length;
+  const missingCount = Math.max(0, assignment.totalStudents - submittedCount);
+  const submissionRate =
+    assignment.totalStudents > 0
+      ? Math.min(100, Math.round((submittedCount / assignment.totalStudents) * 100))
+      : 0;
+
+  const scores = subs.map(getEffectiveScore);
+  const averageScore =
+    scores.length > 0
+      ? Number((scores.reduce((a, b) => a + b, 0) / scores.length).toFixed(1))
+      : 0;
+  const averagePercent =
+    assignment.totalMarks > 0 ? Math.round((averageScore / assignment.totalMarks) * 100) : 0;
+  const highestScore = scores.length > 0 ? Math.max(...scores) : 0;
+  const lowestScore = scores.length > 0 ? Math.min(...scores) : 0;
+  const passThreshold = assignment.totalMarks * 0.5;
+  const passCount = scores.filter((sc) => sc >= passThreshold).length;
+  const passRate = submittedCount > 0 ? Math.round((passCount / submittedCount) * 100) : 0;
+
+  // Per-question accuracy & common mistakes
+  const qMap = new Map<
+    string,
+    {
+      attempts: number;
+      totalScore: number;
+      maxScore: number;
+      mistakes: string[];
+      conceptTag: string;
+    }
+  >();
+
+  // Concept weakness aggregation
+  const conceptMap = new Map<string, { errorCount: number; students: Set<string> }>();
+
+  for (const sub of subs) {
+    const label = `${sub.studentClass}(${sub.studentNo}) ${sub.studentName}`;
+    for (const q of sub.grading.questions) {
+      const entry = qMap.get(q.questionNo) || {
+        attempts: 0,
+        totalScore: 0,
+        maxScore: q.maxScore,
+        mistakes: [],
+        conceptTag: q.bafsConceptTag || '一般概念',
+      };
+      entry.attempts += 1;
+      entry.totalScore += q.score;
+      if (q.status !== 'correct' && q.mistakeExplanation) {
+        entry.mistakes.push(q.mistakeExplanation);
+        const tag = q.bafsConceptTag || q.questionNo;
+        const cEntry = conceptMap.get(tag) || { errorCount: 0, students: new Set<string>() };
+        cEntry.errorCount += 1;
+        cEntry.students.add(label);
+        conceptMap.set(tag, cEntry);
+      }
+      qMap.set(q.questionNo, entry);
+    }
+  }
+
+  const questionStats = Array.from(qMap.entries()).map(([questionNo, v]) => {
+    const avg = v.attempts > 0 ? Number((v.totalScore / v.attempts).toFixed(1)) : 0;
+    const acc = v.maxScore > 0 ? Math.round((avg / v.maxScore) * 100) : 0;
+    return {
+      questionNo,
+      attempts: v.attempts,
+      avgScore: avg,
+      maxScore: v.maxScore,
+      accuracyPercent: acc,
+      commonMistake: v.mistakes[0] || '全班答對率良好，暫無明顯共同錯處。',
+      conceptTag: v.conceptTag,
+    };
+  });
+
+  const topWeakConcepts = Array.from(conceptMap.entries())
+    .map(([concept, v]) => ({
+      concept,
+      errorCount: v.errorCount,
+      affectedStudents: Array.from(v.students),
+    }))
+    .sort((a, b) => b.errorCount - a.errorCount);
+
+  const studentsNeedingFollowUp = subs
+    .filter((s) => getEffectiveScore(s) < assignment.totalMarks * 0.6)
+    .sort((a, b) => getEffectiveScore(a) - getEffectiveScore(b));
+
+  return {
+    assignment,
+    submittedCount,
+    missingCount,
+    submissionRate,
+    averageScore,
+    averagePercent,
+    highestScore,
+    lowestScore,
+    passCount,
+    passRate,
+    questionStats,
+    topWeakConcepts,
+    studentsNeedingFollowUp,
+  };
+}
+
+export function exportClassReportToExcel(stats: ClassReportStats, submissions: Submission[]): void {
+  const wb = XLSX.utils.book_new();
+
+  // Sheet 1: Summary
+  const summaryRows = [
+    ['BAFS 全班功課表現報告'],
+    ['功課名稱', stats.assignment.title],
+    ['功課碼', stats.assignment.code],
+    ['班別', stats.assignment.targetClass],
+    ['滿分', stats.assignment.totalMarks],
+    ['已交人數 / 總人數', `${stats.submittedCount} / ${stats.assignment.totalStudents} (${stats.submissionRate}%)`],
+    ['全班平均分', `${stats.averageScore} (${stats.averagePercent}%)`],
+    ['最高分 / 最低分', `${stats.highestScore} / ${stats.lowestScore}`],
+    ['及格率 (>=50%)', `${stats.passRate}% (${stats.passCount}人)`],
+    [],
+    ['主要失分概念', '出錯人次', '需跟進學生'],
+    ...stats.topWeakConcepts.map((c) => [
+      c.concept,
+      c.errorCount,
+      c.affectedStudents.join('、'),
+    ]),
+  ];
+  const wsSummary = XLSX.utils.aoa_to_sheet(summaryRows);
+  XLSX.utils.book_append_sheet(wb, wsSummary, '全班總覽');
+
+  // Sheet 2: Student Records
+  const filteredSubs = submissions
+    .filter((s) => s.assignmentId === stats.assignment.id)
+    .sort((a, b) => Number(a.studentNo) - Number(b.studentNo));
+
+  const studentRows = [
+    ['班別', '學號', '姓名', '最終分數', '滿分', 'AI原評分', '老師覆核', '提交時間', 'AI整體評語', '老師評語'],
+    ...filteredSubs.map((s) => [
+      s.studentClass,
+      s.studentNo,
+      s.studentName,
+      getEffectiveScore(s),
+      s.grading.maxScore,
+      s.grading.totalScore,
+      s.teacherReviewed ? '已覆核' : '待覆核',
+      new Date(s.submittedAt).toLocaleString('zh-HK'),
+      s.grading.overallFeedback,
+      s.teacherComment || '',
+    ]),
+  ];
+  const wsStudents = XLSX.utils.aoa_to_sheet(studentRows);
+  XLSX.utils.book_append_sheet(wb, wsStudents, '學生批改記錄');
+
+  // Sheet 3: Per-question analysis
+  const qRows = [
+    ['題號', 'BAFS 概念標籤', '作答人數', '平均分', '滿分', '得分率(%)', '常見錯處摘要'],
+    ...stats.questionStats.map((q) => [
+      q.questionNo,
+      q.conceptTag,
+      q.attempts,
+      q.avgScore,
+      q.maxScore,
+      q.accuracyPercent,
+      q.commonMistake,
+    ]),
+  ];
+  const wsQuestions = XLSX.utils.aoa_to_sheet(qRows);
+  XLSX.utils.book_append_sheet(wb, wsQuestions, '逐題分析');
+
+  const safeCode = stats.assignment.code.replace(/[^A-Za-z0-9_-]/g, '_');
+  XLSX.writeFile(wb, `${safeCode}_全班表現報告.xlsx`);
+}
