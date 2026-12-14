@@ -145,7 +145,7 @@ export function exportClassReportToExcel(stats: ClassReportStats, submissions: S
     .sort((a, b) => Number(a.studentNo) - Number(b.studentNo));
 
   const studentRows = [
-    ['班別', '學號', '姓名', '最終分數', '滿分', 'AI原評分', '老師覆核', '提交時間', 'AI整體評語', '老師評語'],
+    ['班別', '學號', '學生代號', '最終分數', '滿分', 'AI原評分', '老師覆核', '提交時間', 'AI整體評語', '老師評語'],
     ...filteredSubs.map((s) => [
       s.studentClass,
       s.studentNo,

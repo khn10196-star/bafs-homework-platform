@@ -247,7 +247,7 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
               <table className="w-full text-sm text-left">
                 <thead className="bg-slate-50 text-slate-600 text-xs uppercase">
                   <tr>
-                    <th className="px-4 py-3">學生</th>
+                    <th className="px-4 py-3">班別／學號／代號</th>
                     <th className="px-4 py-3">得分</th>
                     <th className="px-4 py-3">AI 主要錯處摘要</th>
                     <th className="px-4 py-3">狀態</th>

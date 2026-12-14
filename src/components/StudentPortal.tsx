@@ -13,6 +13,8 @@ import {
   Loader2,
   FileText,
   Info,
+  Shuffle,
+  ShieldCheck,
 } from 'lucide-react';
 import { Assignment, Submission } from '../types';
 import { compressHomeworkImage, CompressedImage } from '../utils/imageUtils';
@@ -31,6 +33,29 @@ interface StudentPortalProps {
 
 const CLASSES = ['4A', '4B', '4C', '5A', '5B', '5C', '6A', '6B'];
 
+const ANIMAL_ALIASES = [
+  { emoji: '🐻', name: '熊熊' },
+  { emoji: '🐶', name: '狗狗' },
+  { emoji: '🦈', name: '鯊鯊' },
+  { emoji: '🐱', name: '貓貓' },
+  { emoji: '🐰', name: '兔兔' },
+  { emoji: '🦊', name: '狐狐' },
+  { emoji: '🐯', name: '虎虎' },
+  { emoji: '🦁', name: '獅獅' },
+  { emoji: '🦆', name: '鴨鴨' },
+  { emoji: '🐸', name: '蛙蛙' },
+  { emoji: '🐢', name: '龜龜' },
+  { emoji: '🐳', name: '鯨鯨' },
+  { emoji: '🐬', name: '豚豚' },
+  { emoji: '🦌', name: '鹿鹿' },
+  { emoji: '🐑', name: '羊羊' },
+  { emoji: '🐺', name: '狼狼' },
+  { emoji: '🐘', name: '象象' },
+  { emoji: '🐝', name: '蜂蜂' },
+  { emoji: '🦅', name: '鷹鷹' },
+  { emoji: '🐲', name: '龍龍' },
+] as const;
+
 export const StudentPortal: React.FC<StudentPortalProps> = ({
   assignments,
   initialCode = '',
@@ -40,7 +65,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
   const [selectedAssignment, setSelectedAssignment] = useState<Assignment | null>(null);
   const [studentClass, setStudentClass] = useState('4A');
   const [studentNo, setStudentNo] = useState('');
-  const [studentName, setStudentName] = useState('');
+  const [studentAlias, setStudentAlias] = useState('');
   const [photos, setPhotos] = useState<CompressedImage[]>([]);
   const [isCompressing, setIsCompressing] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -108,8 +133,12 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
       setErrorMsg('請先輸入有效的功課碼，或點選下方開放中的功課。');
       return;
     }
-    if (!studentNo.trim() || !studentName.trim()) {
-      setErrorMsg('請填寫學號及姓名。');
+    if (!studentNo.trim()) {
+      setErrorMsg('請填寫學號。');
+      return;
+    }
+    if (!studentAlias) {
+      setErrorMsg('請從下方 20 個小動物代號中選擇一個。');
       return;
     }
     if (photos.length === 0) {
@@ -133,7 +162,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
         assignmentCode: selectedAssignment.code,
         studentClass,
         studentNo: studentNo.trim().padStart(2, '0'),
-        studentName: studentName.trim(),
+        studentName: studentAlias,
         images: storedUrls,
         submittedAt: new Date().toISOString(),
         grading,
@@ -403,12 +432,12 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
       {/* Submission Form Card */}
       <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6">
         <form onSubmit={handleSubmit} className="space-y-5">
-          {/* Step 2: Student Info */}
-          <div>
-            <label className="block text-sm font-semibold text-slate-700 mb-1.5">
-              2. 學生資料
+          {/* Step 2: Student Info (Anonymous Codename) */}
+          <div className="space-y-4">
+            <label className="block text-sm font-semibold text-slate-700">
+              2. 學生資料（免填真實姓名）
             </label>
-            <div className="grid grid-cols-3 gap-2.5">
+            <div className="grid grid-cols-2 gap-3">
               <div>
                 <span className="block text-xs text-slate-500 mb-1">班別</span>
                 <select
@@ -435,15 +464,51 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
                   className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm"
                 />
               </div>
-              <div>
-                <span className="block text-xs text-slate-500 mb-1">中文姓名</span>
-                <input
-                  type="text"
-                  value={studentName}
-                  onChange={(e) => setStudentName(e.target.value)}
-                  placeholder="如 陳大文"
-                  className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm"
-                />
+            </div>
+
+            <div>
+              <div className="flex items-center justify-between gap-2 mb-2">
+                <span className="text-xs font-medium text-slate-600">
+                  選擇你的小動物代號（毋須填寫真實姓名）
+                  {studentAlias && (
+                    <span className="ml-1.5 text-indigo-700 font-bold">
+                      已選：{studentAlias}
+                    </span>
+                  )}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const pick =
+                      ANIMAL_ALIASES[Math.floor(Math.random() * ANIMAL_ALIASES.length)];
+                    setStudentAlias(pick.name);
+                  }}
+                  className="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-100 shrink-0 transition"
+                >
+                  <Shuffle className="w-3.5 h-3.5" />
+                  隨機揀一個
+                </button>
+              </div>
+
+              <div className="grid grid-cols-4 sm:grid-cols-5 gap-2">
+                {ANIMAL_ALIASES.map((item) => {
+                  const active = studentAlias === item.name;
+                  return (
+                    <button
+                      key={item.name}
+                      type="button"
+                      onClick={() => setStudentAlias(item.name)}
+                      className={`py-2 px-2 rounded-xl border text-xs sm:text-sm font-semibold flex items-center justify-center gap-1 transition ${
+                        active
+                          ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm'
+                          : 'bg-slate-50 text-slate-700 border-slate-200 hover:border-indigo-300 hover:bg-indigo-50/40'
+                      }`}
+                    >
+                      <span>{item.emoji}</span>
+                      <span>{item.name}</span>
+                    </button>
+                  );
+                })}
               </div>
             </div>
           </div>
@@ -453,6 +518,12 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
             <label className="block text-sm font-semibold text-slate-700 mb-1.5">
               3. 拍攝或上傳手寫答案相片（支援多頁，最多 6 張）
             </label>
+            <div className="mb-3 rounded-xl border border-emerald-200 bg-emerald-50/70 px-3.5 py-2.5 text-xs text-emerald-900 flex items-start gap-2 leading-relaxed">
+              <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+              <span>
+                私隱提醒：為保護個人資料，請勿在功課紙上寫上真實姓名，只須寫上題號（Q1、Q2、Q3）及你的代號即可。
+              </span>
+            </div>
             <div className="grid grid-cols-2 gap-3">
               <button
                 type="button"
