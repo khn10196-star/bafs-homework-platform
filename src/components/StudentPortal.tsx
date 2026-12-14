@@ -172,7 +172,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
           <div className="rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs sm:text-sm text-amber-900 flex items-start gap-2.5">
             <Info className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
             <div>
-              目前為模擬 AI 示範模式（未讀取相片內手寫字跡）。如需真實辨識手寫並即時核對答案，請點右上角「⚙️ 設定」填入免費 Gemini API Key。
+              目前為模擬 AI 示範模式（未讀取相片內手寫字跡）。如需真實辨識手寫並即時核對答案，請點右上角「⚙️ 設定」填入免費 Google Cloud Express Mode Key（香港免 VPN）。
             </div>
           </div>
         )}
@@ -188,8 +188,8 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
             <div>
               <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider opacity-80">
                 <Sparkles className="w-3.5 h-3.5" />
-                {grading.gradedBy === 'gemini-2.5-flash'
-                  ? 'Gemini AI 即時批改完成'
+                {grading.gradedBy !== 'demo-simulator'
+                  ? `AI 即時批改完成（${grading.gradedBy}）`
                   : '模擬 AI 批改結果（示範模式）'}
               </span>
               <h2 className="text-xl font-bold mt-1">

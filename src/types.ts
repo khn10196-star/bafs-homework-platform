@@ -41,7 +41,7 @@ export interface GradingResult {
   strengths: string[];
   weaknesses: string[];
   questions: QuestionFeedback[];
-  gradedBy: 'gemini-2.5-flash' | 'demo-simulator';
+  gradedBy: string;
   gradedAt: string;
 }
 

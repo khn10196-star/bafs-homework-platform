@@ -1,17 +1,86 @@
-import { Assignment, GradingResult } from '../types';
+import { Assignment, GradingResult, QuestionFeedback } from '../types';
 import { CompressedImage } from '../utils/imageUtils';
 
-const GEMINI_KEY_STORAGE = 'bafs_hw_gemini_api_key';
+export type AIProvider = 'vertex_express' | 'openrouter' | 'ai_studio';
 
-export function getSavedGeminiKey(): string {
-  return localStorage.getItem(GEMINI_KEY_STORAGE) || '';
+export interface AIConfig {
+  provider: AIProvider;
+  apiKey: string;
+  model: string;
 }
 
-export function saveGeminiKey(key: string): void {
-  if (key.trim()) {
-    localStorage.setItem(GEMINI_KEY_STORAGE, key.trim());
-  } else {
-    localStorage.removeItem(GEMINI_KEY_STORAGE);
+export const DEFAULT_MODELS: Record<AIProvider, string[]> = {
+  vertex_express: ['gemini-2.5-flash', 'gemini-3-flash-preview', 'gemini-2.5-flash-lite'],
+  openrouter: [
+    'google/gemini-2.5-flash',
+    'google/gemini-2.5-flash-lite',
+    'qwen/qwen2.5-vl-72b-instruct:free',
+  ],
+  ai_studio: ['gemini-2.5-flash', 'gemini-3-flash-preview', 'gemini-2.5-flash-lite'],
+};
+
+export const PROVIDER_LABELS: Record<AIProvider, string> = {
+  vertex_express: 'Google Cloud Express Mode（香港免 VPN 推薦）',
+  openrouter: 'OpenRouter（香港免 VPN 備用）',
+  ai_studio: 'Google AI Studio（需非香港 IP）',
+};
+
+const AI_CONFIG_STORAGE_V2 = 'bafs_hw_ai_config_v2';
+const LEGACY_GEMINI_KEY_STORAGE = 'bafs_hw_gemini_api_key';
+
+function isValidProvider(val: unknown): val is AIProvider {
+  return val === 'vertex_express' || val === 'openrouter' || val === 'ai_studio';
+}
+
+export function getAIConfig(): AIConfig {
+  try {
+    const raw = localStorage.getItem(AI_CONFIG_STORAGE_V2);
+    if (raw) {
+      const parsed = JSON.parse(raw) as Partial<AIConfig>;
+      const provider: AIProvider = isValidProvider(parsed.provider)
+        ? parsed.provider
+        : 'vertex_express';
+      const model =
+        typeof parsed.model === 'string' && parsed.model.trim()
+          ? parsed.model.trim()
+          : DEFAULT_MODELS[provider][0];
+      return {
+        provider,
+        apiKey: typeof parsed.apiKey === 'string' ? parsed.apiKey.trim() : '',
+        model,
+      };
+    }
+  } catch {
+    // Ignore malformed stored JSON and fall back
+  }
+
+  const legacyKey = (localStorage.getItem(LEGACY_GEMINI_KEY_STORAGE) || '').trim();
+  return {
+    provider: 'vertex_express',
+    apiKey: legacyKey,
+    model: DEFAULT_MODELS.vertex_express[0],
+  };
+}
+
+export function saveAIConfig(config: AIConfig): void {
+  const provider: AIProvider = isValidProvider(config.provider)
+    ? config.provider
+    : 'vertex_express';
+  const trimmedKey = (config.apiKey || '').trim();
+  const model =
+    (config.model || '').trim() || DEFAULT_MODELS[provider][0];
+
+  localStorage.setItem(
+    AI_CONFIG_STORAGE_V2,
+    JSON.stringify({
+      provider,
+      apiKey: trimmedKey,
+      model,
+    })
+  );
+
+  if (!trimmedKey) {
+    localStorage.removeItem(LEGACY_GEMINI_KEY_STORAGE);
   }
 }
 
@@ -71,6 +140,233 @@ ${assignment.markingScheme}
     }
   ]
 }`;
+}
+
+function parseGradingJson(
+  rawText: string,
+  assignment: Assignment
+): Omit<GradingResult, 'gradedBy' | 'gradedAt'> {
+  const stripped = rawText
+    .replace(/^```(?:json)?\s*/i, '')
+    .replace(/\s*```$/i, '')
+    .trim();
+
+  let parsed: Record<string, unknown>;
+  try {
+    parsed = JSON.parse(stripped) as Record<string, unknown>;
+  } catch {
+    const firstBrace = stripped.indexOf('{');
+    const lastBrace = stripped.lastIndexOf('}');
+    if (firstBrace >= 0 && lastBrace > firstBrace) {
+      parsed = JSON.parse(stripped.slice(firstBrace, lastBrace + 1)) as Record<string, unknown>;
+    } else {
+      throw new Error('AI 回傳格式並非有效 JSON，請重試一次。');
+    }
+  }
+
+  const normalizeStatus = (val: unknown): QuestionFeedback['status'] => {
+    if (val === 'correct' || val === 'partial' || val === 'wrong') return val;
+    return 'partial';
+  };
+
+  const questions: QuestionFeedback[] = Array.isArray(parsed.questions)
+    ? parsed.questions.map((item, idx) => {
+        const q = (item && typeof item === 'object' ? item : {}) as Record<string, unknown>;
+        return {
+          questionNo: String(q.questionNo || `Q${idx + 1}`),
+          status: normalizeStatus(q.status),
+          score: Number(q.score) || 0,
+          maxScore: Number(q.maxScore) || 0,
+          studentAnswerRecognized: String(q.studentAnswerRecognized || '（未辨識到作答內容）'),
+          mistakeExplanation: String(q.mistakeExplanation || ''),
+          correctAnswer: String(q.correctAnswer || ''),
+          bafsConceptTag: String(q.bafsConceptTag || 'BAFS 核心概念'),
+        };
+      })
+    : [];
+
+  return {
+    totalScore: Number(parsed.totalScore) || 0,
+    maxScore: Number(parsed.maxScore) || assignment.totalMarks,
+    overallFeedback: String(parsed.overallFeedback || '批改完成。'),
+    strengths: Array.isArray(parsed.strengths) ? parsed.strengths.map(String) : [],
+    weaknesses: Array.isArray(parsed.weaknesses) ? parsed.weaknesses.map(String) : [],
+    questions,
+  };
+}
+
+async function callGoogleEndpoint(
+  provider: 'vertex_express' | 'ai_studio',
+  apiKey: string,
+  preferredModel: string,
+  parts: Record<string, unknown>[]
+): Promise<{ rawText: string; usedModel: string }> {
+  const candidates = Array.from(
+    new Set([preferredModel, ...DEFAULT_MODELS[provider]].filter(Boolean))
+  );
+
+  for (let i = 0; i < candidates.length; i++) {
+    const model = candidates[i];
+    const url =
+      provider === 'vertex_express'
+        ? `https://aiplatform.googleapis.com/v1/publishers/google/models/${encodeURIComponent(
+            model
+          )}:generateContent?key=${encodeURIComponent(apiKey)}`
+        : `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+            model
+          )}:generateContent?key=${encodeURIComponent(apiKey)}`;
+
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ role: 'user', parts }],
+        generationConfig: {
+          temperature: 0.2,
+          responseMimeType: 'application/json',
+        },
+      }),
+    });
+
+    if (res.status === 404 && i < candidates.length - 1) {
+      continue;
+    }
+
+    if (!res.ok) {
+      const errText = await res.text();
+      if (/location is not supported/i.test(errText)) {
+        throw new Error(
+          '偵測到香港地區不支援 AI Studio 端點，請於「⚙️ 設定」改用「Google Cloud Express Mode（香港免 VPN）」或「OpenRouter」。'
+        );
+      }
+      if (
+        res.status === 401 ||
+        /API keys are not supported|UNAUTHENTICATED|API_KEY_SERVICE_BLOCKED/i.test(errText)
+      ) {
+        throw new Error(
+          '此 API Key 無法在 Express Mode 驗證。請確認使用的是「未曾開通 Google Cloud 的個人 Gmail」所啟用的 Express Mode 金鑰（Google Cloud 控制台左上角須顯示 Express Mode），或改用 OpenRouter。'
+        );
+      }
+      if (res.status === 429) {
+        throw new Error('免費額度暫達每分鐘上限，請稍等約 30 秒後再提交。');
+      }
+      throw new Error(`AI 引擎呼叫失敗 (${res.status})：${errText.slice(0, 180)}`);
+    }
+
+    const data = await res.json();
+    const partsOut = data?.candidates?.[0]?.content?.parts;
+    const rawText = Array.isArray(partsOut)
+      ? partsOut.map((p: { text?: string }) => p?.text || '').join('').trim()
+      : '';
+
+    if (!rawText) {
+      throw new Error('Gemini 未能回傳有效批改結果，請重試。');
+    }
+
+    return { rawText, usedModel: model };
+  }
+
+  throw new Error('找不到可用的 Gemini 模型（404），請在「⚙️ 設定」嘗試其他模型或改用 OpenRouter。');
+}
+
+async function callOpenRouterEndpoint(
+  apiKey: string,
+  model: string,
+  prompt: string,
+  images: CompressedImage[]
+): Promise<{ rawText: string; usedModel: string }> {
+  const content: Record<string, unknown>[] = [{ type: 'text', text: prompt }];
+  for (const img of images) {
+    content.push({
+      type: 'image_url',
+      image_url: { url: img.dataUrl },
+    });
+  }
+
+  const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${apiKey}`,
+      'HTTP-Referer': window.location.origin,
+      'X-Title': 'CMACCK BAFS Homework Platform',
+    },
+    body: JSON.stringify({
+      model,
+      temperature: 0.2,
+      response_format: { type: 'json_object' },
+      messages: [{ role: 'user', content }],
+    }),
+  });
+
+  if (!res.ok) {
+    const errText = await res.text();
+    if (res.status === 401) {
+      throw new Error('OpenRouter API Key 無效或已停用，請重新檢查金鑰。');
+    }
+    if (res.status === 429) {
+      throw new Error('OpenRouter 免費額度暫達每分鐘上限，請稍等約 30 秒後再提交。');
+    }
+    throw new Error(`OpenRouter 呼叫失敗 (${res.status})：${errText.slice(0, 180)}`);
+  }
+
+  const data = await res.json();
+  const msgContent = data?.choices?.[0]?.message?.content;
+  const rawText =
+    typeof msgContent === 'string'
+      ? msgContent.trim()
+      : Array.isArray(msgContent)
+      ? msgContent.map((c: { text?: string }) => c?.text || '').join('').trim()
+      : '';
+
+  if (!rawText) {
+    throw new Error('OpenRouter 未能回傳有效批改結果，請重試。');
+  }
+
+  return { rawText, usedModel: model };
+}
+
+export async function testAIConnection(
+  config: AIConfig
+): Promise<{ ok: boolean; message: string; usedModel?: string }> {
+  const apiKey = (config.apiKey || '').trim();
+  if (!apiKey) {
+    return { ok: false, message: '請先輸入 API Key 再測試連線。' };
+  }
+
+  const testPrompt = '請只回傳 JSON：{"ok":true}';
+  try {
+    if (config.provider === 'openrouter') {
+      const { usedModel } = await callOpenRouterEndpoint(
+        apiKey,
+        config.model || DEFAULT_MODELS.openrouter[0],
+        testPrompt,
+        []
+      );
+      return {
+        ok: true,
+        usedModel,
+        message: `連線成功！已驗證可用模型：${usedModel}`,
+      };
+    }
+
+    const { usedModel } = await callGoogleEndpoint(
+      config.provider,
+      apiKey,
+      config.model || DEFAULT_MODELS[config.provider][0],
+      [{ text: testPrompt }]
+    );
+    return {
+      ok: true,
+      usedModel,
+      message: `連線成功！已驗證可用模型：${usedModel}`,
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      message: err instanceof Error ? err.message : '連線測試失敗，請檢查 API Key 或網路。',
+    };
+  }
 }
 
 function buildDemoGradingResult(assignment: Assignment): GradingResult {
@@ -216,8 +512,8 @@ function buildDemoGradingResult(assignment: Assignment): GradingResult {
 
 /**
  * Grades student homework photos using:
- * 1. User-provided Gemini API Key (direct Gemini 2.5 Flash Vision call for pilot/local testing)
- * 2. Firebase Cloud Function proxy (/api/grade) if deployed
+ * 1. Configured AI Provider (Google Cloud Express Mode for HK, OpenRouter, or AI Studio)
+ * 2. Optional Firebase Cloud Function proxy (/api/grade) if deployed
  * 3. Built-in BAFS Demo Simulator fallback so teachers can preview the full UX immediately
  */
 export async function gradeHomeworkWithAI(
@@ -225,54 +521,47 @@ export async function gradeHomeworkWithAI(
   images: CompressedImage[]
 ): Promise<GradingResult> {
   const prompt = buildBafsGradingPrompt(assignment);
-  const directKey = getSavedGeminiKey();
+  const config = getAIConfig();
   const proxyUrl = import.meta.env.VITE_GEMINI_PROXY_URL || '/api/grade';
 
-  // Mode A: Direct Gemini 2.5 Flash Vision API (when teacher configured a key in Settings)
-  if (directKey) {
+  // Mode A: User-configured AI Provider
+  if (config.apiKey) {
+    if (config.provider === 'openrouter') {
+      const { rawText, usedModel } = await callOpenRouterEndpoint(
+        config.apiKey,
+        config.model,
+        prompt,
+        images
+      );
+      const parsed = parseGradingJson(rawText, assignment);
+      return {
+        ...parsed,
+        gradedBy: `openrouter:${usedModel}`,
+        gradedAt: new Date().toISOString(),
+      };
+    }
+
     const parts: Record<string, unknown>[] = [{ text: prompt }];
     for (const img of images) {
       parts.push({
-        inline_data: {
-          mime_type: img.mimeType,
+        inlineData: {
+          mimeType: img.mimeType,
           data: img.base64,
         },
       });
     }
 
-    const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(directKey)}`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{ parts }],
-          generationConfig: {
-            temperature: 0.2,
-            responseMimeType: 'application/json',
-          },
-        }),
-      }
+    const { rawText, usedModel } = await callGoogleEndpoint(
+      config.provider,
+      config.apiKey,
+      config.model,
+      parts
     );
-
-    if (!res.ok) {
-      const errBody = await res.text();
-      throw new Error(`Gemini API 呼叫失敗 (${res.status})：${errBody.slice(0, 160)}`);
-    }
-
-    const data = await res.json();
-    const rawText: string | undefined = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-    if (!rawText) {
-      throw new Error('Gemini 未能回傳有效批改結果，請重試。');
-    }
-    const cleanedJson = rawText
-      .replace(/^```(?:json)?\s*/i, '')
-      .replace(/\s*```$/, '')
-      .trim();
-    const parsed = JSON.parse(cleanedJson);
+    const parsed = parseGradingJson(rawText, assignment);
+    const prefix = config.provider === 'vertex_express' ? 'vertex-express' : 'ai-studio';
     return {
       ...parsed,
-      gradedBy: 'gemini-2.5-flash',
+      gradedBy: `${prefix}:${usedModel}`,
       gradedAt: new Date().toISOString(),
     };
   }
@@ -292,7 +581,7 @@ export async function gradeHomeworkWithAI(
         const parsed = await proxyRes.json();
         return {
           ...parsed,
-          gradedBy: 'gemini-2.5-flash',
+          gradedBy: 'vertex-express:proxy',
           gradedAt: new Date().toISOString(),
         };
       }

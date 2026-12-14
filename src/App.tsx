@@ -7,7 +7,7 @@ import {
   getCloudSyncStatus,
   CloudSyncStatus,
 } from './services/storageService';
-import { getSavedGeminiKey } from './services/aiGrader';
+import { getAIConfig, AIConfig } from './services/aiGrader';
 import { StudentPortal } from './components/StudentPortal';
 import { TeacherDashboard } from './components/TeacherDashboard';
 import { SettingsModal } from './components/SettingsModal';
@@ -18,6 +18,7 @@ export default function App() {
   const [assignments, setAssignments] = useState<Assignment[]>([]);
   const [submissions, setSubmissions] = useState<Submission[]>([]);
   const [syncStatus, setSyncStatus] = useState<CloudSyncStatus>(getCloudSyncStatus());
+  const [aiConfig, setAiConfig] = useState<AIConfig>(() => getAIConfig());
   const [showSettings, setShowSettings] = useState(false);
 
   const loadData = useCallback(async () => {
@@ -31,13 +32,20 @@ export default function App() {
     loadData();
   }, [loadData]);
 
-  const hasLiveGemini = Boolean(getSavedGeminiKey());
   const syncLabel =
     syncStatus === 'connected'
       ? 'Firebase 雲端已同步'
       : syncStatus === 'permission_denied'
       ? 'Firebase 權限待開啟（暫存本機）'
       : '示範預覽模式';
+
+  const aiStatusLabel = aiConfig.apiKey
+    ? aiConfig.provider === 'vertex_express'
+      ? `Express Mode 已連線 (${aiConfig.model})`
+      : aiConfig.provider === 'openrouter'
+      ? `OpenRouter 已連線 (${aiConfig.model})`
+      : `AI Studio 已連線 (${aiConfig.model})`
+    : '內置模擬 AI（按設定接駁免費 Express Mode）';
 
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col">
@@ -63,7 +71,7 @@ export default function App() {
                 <span>•</span>
                 <span className="inline-flex items-center gap-0.5 text-indigo-600 font-medium">
                   <Sparkles className="w-3 h-3" />
-                  {hasLiveGemini ? 'Gemini 2.5 Flash 已連線' : '內置模擬 AI（可於設定接駁 Gemini）'}
+                  {aiStatusLabel}
                 </span>
               </div>
             </div>
@@ -101,7 +109,7 @@ export default function App() {
               type="button"
               onClick={() => setShowSettings(true)}
               className="p-2 rounded-xl border border-slate-200 hover:bg-slate-100 text-slate-600"
-              title="系統與 Gemini API 設定"
+              title="系統與 AI 引擎設定"
             >
               <Settings className="w-4 h-4" />
             </button>
@@ -129,7 +137,12 @@ export default function App() {
         )}
       </main>
 
-      {showSettings && <SettingsModal onClose={() => setShowSettings(false)} />}
+      {showSettings && (
+        <SettingsModal
+          onClose={() => setShowSettings(false)}
+          onSaved={() => setAiConfig(getAIConfig())}
+        />
+      )}
     </div>
   );
 }
