@@ -430,13 +430,13 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
 
               <div>
                 <label className="block text-xs font-semibold text-slate-600 mb-1">
-                  題目簡介（顯示給學生核對）
+                  題目內容（顯示給學生於網上閱讀，可分題換行）
                 </label>
-                <input
-                  type="text"
+                <textarea
+                  rows={4}
                   value={newSummary}
                   onChange={(e) => setNewSummary(e.target.value)}
-                  placeholder="例如：工作紙第 1–3 題，請列出清晰借貸分錄或分點作答"
+                  placeholder={`例如：\nQ1（3分）：志明打算獨自開設店舖...\n作業要求：建議一種最切合的企業擁有權類型。`}
                   className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
                 />
               </div>
@@ -483,9 +483,16 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
                 >
                   <div>
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-mono font-bold px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700">
-                        {a.code}
-                      </span>
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="text-xs font-mono font-bold px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700">
+                          {a.code}
+                        </span>
+                        {a.questions && a.questions.length > 0 && (
+                          <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-100">
+                            含 {a.questions.length} 題線上題目
+                          </span>
+                        )}
+                      </div>
                       <span className="text-xs text-slate-500">
                         {a.category === 'accounting'
                           ? '基本會計'

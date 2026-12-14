@@ -4,7 +4,8 @@ import { Assignment, Submission } from './types';
 import {
   listAssignments,
   listSubmissions,
-  isFirebaseConfigured,
+  getCloudSyncStatus,
+  CloudSyncStatus,
 } from './services/storageService';
 import { getSavedGeminiKey } from './services/aiGrader';
 import { StudentPortal } from './components/StudentPortal';
@@ -13,15 +14,17 @@ import { SettingsModal } from './components/SettingsModal';
 
 export default function App() {
   const urlCode = new URLSearchParams(window.location.search).get('code') || '';
-  const [mode, setMode] = useState<'student' | 'teacher'>(urlCode ? 'student' : 'student');
+  const [mode, setMode] = useState<'student' | 'teacher'>('student');
   const [assignments, setAssignments] = useState<Assignment[]>([]);
   const [submissions, setSubmissions] = useState<Submission[]>([]);
+  const [syncStatus, setSyncStatus] = useState<CloudSyncStatus>(getCloudSyncStatus());
   const [showSettings, setShowSettings] = useState(false);
 
   const loadData = useCallback(async () => {
     const [asg, subs] = await Promise.all([listAssignments(), listSubmissions()]);
     setAssignments(asg);
     setSubmissions(subs);
+    setSyncStatus(getCloudSyncStatus());
   }, []);
 
   useEffect(() => {
@@ -29,6 +32,12 @@ export default function App() {
   }, [loadData]);
 
   const hasLiveGemini = Boolean(getSavedGeminiKey());
+  const syncLabel =
+    syncStatus === 'connected'
+      ? 'Firebase 雲端已同步'
+      : syncStatus === 'permission_denied'
+      ? 'Firebase 權限待開啟（暫存本機）'
+      : '示範預覽模式';
 
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col">
@@ -43,8 +52,14 @@ export default function App() {
               <h1 className="font-bold text-slate-900 text-sm sm:text-base leading-tight">
                 BAFS AI 功課批改平台
               </h1>
-              <div className="flex items-center gap-2 text-[11px] text-slate-500">
-                <span>{isFirebaseConfigured ? 'Firebase 雲端模式' : '示範預覽模式'}</span>
+              <div className="flex items-center gap-2 text-[11px] text-slate-500 flex-wrap">
+                <span
+                  className={
+                    syncStatus === 'permission_denied' ? 'text-amber-600 font-medium' : ''
+                  }
+                >
+                  {syncLabel}
+                </span>
                 <span>•</span>
                 <span className="inline-flex items-center gap-0.5 text-indigo-600 font-medium">
                   <Sparkles className="w-3 h-3" />
@@ -100,7 +115,10 @@ export default function App() {
           <StudentPortal
             assignments={assignments}
             initialCode={urlCode}
-            onSubmissionCreated={(sub) => setSubmissions((prev) => [sub, ...prev])}
+            onSubmissionCreated={(sub) => {
+              setSubmissions((prev) => [sub, ...prev]);
+              setSyncStatus(getCloudSyncStatus());
+            }}
           />
         ) : (
           <TeacherDashboard

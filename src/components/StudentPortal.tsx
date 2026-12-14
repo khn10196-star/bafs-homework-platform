@@ -11,11 +11,17 @@ import {
   BookOpen,
   RotateCcw,
   Loader2,
+  FileText,
+  Info,
 } from 'lucide-react';
 import { Assignment, Submission } from '../types';
 import { compressHomeworkImage, CompressedImage } from '../utils/imageUtils';
 import { gradeHomeworkWithAI } from '../services/aiGrader';
-import { saveSubmission, uploadHomeworkImages } from '../services/storageService';
+import {
+  saveSubmission,
+  uploadHomeworkImages,
+  getCloudSyncStatus,
+} from '../services/storageService';
 
 interface StudentPortalProps {
   assignments: Assignment[];
@@ -43,6 +49,18 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
 
   const cameraInputRef = useRef<HTMLInputElement>(null);
   const galleryInputRef = useRef<HTMLInputElement>(null);
+  const hasAutoSelectedRef = useRef(Boolean(initialCode.trim()));
+
+  // Auto-select the newest active assignment (BAFS-BM-01) when opening without ?code=
+  useEffect(() => {
+    if (!hasAutoSelectedRef.current && !codeInput.trim() && assignments.length > 0) {
+      const firstActive = assignments.find((a) => a.isActive);
+      if (firstActive) {
+        hasAutoSelectedRef.current = true;
+        setCodeInput(firstActive.code);
+      }
+    }
+  }, [assignments, codeInput]);
 
   useEffect(() => {
     const trimmed = codeInput.trim().toUpperCase();
@@ -146,9 +164,25 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
         : pct >= 50
         ? 'bg-amber-50 border-amber-200 text-amber-800'
         : 'bg-rose-50 border-rose-200 text-rose-800';
+    const syncStatus = getCloudSyncStatus();
 
     return (
-      <div className="max-w-2xl mx-auto space-y-5 pb-10">
+      <div className="max-w-2xl mx-auto space-y-4 pb-10">
+        {grading.gradedBy === 'demo-simulator' && (
+          <div className="rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs sm:text-sm text-amber-900 flex items-start gap-2.5">
+            <Info className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+            <div>
+              目前為模擬 AI 示範模式（未讀取相片內手寫字跡）。如需真實辨識手寫並即時核對答案，請點右上角「⚙️ 設定」填入免費 Gemini API Key。
+            </div>
+          </div>
+        )}
+
+        {syncStatus === 'permission_denied' && (
+          <div className="rounded-xl border border-slate-200 bg-slate-100 p-3 text-xs text-slate-700">
+            提示：批改結果已顯示，但 Firebase 資料庫目前為鎖定模式，記錄僅暫存於本機。
+          </div>
+        )}
+
         <div className={`rounded-2xl border p-5 shadow-sm ${badgeColor}`}>
           <div className="flex items-start justify-between gap-4">
             <div>
@@ -271,63 +305,104 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
   }
 
   return (
-    <div className="max-w-xl mx-auto pb-10">
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6">
-        <div className="mb-5">
-          <h2 className="text-xl font-bold text-slate-900">學生拍照交功課</h2>
+    <div className="max-w-2xl mx-auto pb-10 space-y-5">
+      {/* Assignment Selector + Online Questions Card */}
+      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6 space-y-4">
+        <div>
+          <h2 className="text-xl font-bold text-slate-900">學生網上閱題及拍照交功課</h2>
           <p className="text-sm text-slate-500 mt-1">
-            免註冊快速提交：輸入功課碼並用手機／iPad 拍照上傳，AI 會即時核對答案並指出錯處。
+            先於下方細閱題目並在白紙寫下簡短答案，再用手機／iPad 拍照上傳，AI 會即時核對並指出錯處。
           </p>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-5">
-          {/* Step 1: Assignment Code */}
-          <div>
-            <label className="block text-sm font-semibold text-slate-700 mb-1.5">
-              1. 功課碼（可掃描老師 QR Code 自動填入）
-            </label>
-            <input
-              type="text"
-              value={codeInput}
-              onChange={(e) => setCodeInput(e.target.value.toUpperCase())}
-              placeholder="例如：BAFS-4A-01"
-              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 text-base font-mono uppercase"
-            />
-            {assignments.filter((a) => a.isActive).length > 0 && (
-              <div className="mt-2 flex flex-wrap gap-1.5">
-                <span className="text-xs text-slate-400 self-center mr-1">開放中功課：</span>
-                {assignments
-                  .filter((a) => a.isActive)
-                  .map((a) => (
-                    <button
-                      key={a.id}
-                      type="button"
-                      onClick={() => setCodeInput(a.code)}
-                      className={`text-xs px-2.5 py-1 rounded-full border transition ${
-                        selectedAssignment?.id === a.id
-                          ? 'bg-indigo-600 text-white border-indigo-600'
-                          : 'bg-slate-50 text-slate-700 border-slate-200 hover:border-indigo-300'
-                      }`}
-                    >
-                      {a.code} ({a.targetClass})
-                    </button>
-                  ))}
-              </div>
-            )}
+        <div>
+          <label className="block text-sm font-semibold text-slate-700 mb-1.5">
+            1. 功課碼（可掃描老師 QR Code 自動填入）
+          </label>
+          <input
+            type="text"
+            value={codeInput}
+            onChange={(e) => setCodeInput(e.target.value.toUpperCase())}
+            placeholder="例如：BAFS-BM-01"
+            className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 text-base font-mono uppercase"
+          />
+          {assignments.filter((a) => a.isActive).length > 0 && (
+            <div className="mt-2.5 flex flex-wrap gap-1.5">
+              <span className="text-xs text-slate-400 self-center mr-1">開放中功課：</span>
+              {assignments
+                .filter((a) => a.isActive)
+                .map((a) => (
+                  <button
+                    key={a.id}
+                    type="button"
+                    onClick={() => setCodeInput(a.code)}
+                    className={`text-xs px-3 py-1.5 rounded-full border transition ${
+                      selectedAssignment?.id === a.id
+                        ? 'bg-indigo-600 text-white border-indigo-600 font-semibold'
+                        : 'bg-slate-50 text-slate-700 border-slate-200 hover:border-indigo-300'
+                    }`}
+                  >
+                    {a.code}｜{a.title}
+                  </button>
+                ))}
+            </div>
+          )}
+        </div>
 
-            {selectedAssignment && (
-              <div className="mt-3 p-3.5 rounded-xl bg-indigo-50 border border-indigo-100 text-sm">
-                <div className="font-bold text-indigo-950">{selectedAssignment.title}</div>
-                <div className="text-xs text-indigo-800 mt-1 leading-relaxed">
-                  {selectedAssignment.questionSummary}
+        {selectedAssignment && (
+          <div className="rounded-2xl border border-indigo-200 bg-indigo-50/50 p-4 sm:p-5 space-y-4">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-700">
+                  <FileText className="w-3.5 h-3.5" />
+                  網上閱讀題目（請在紙上作答後拍照上傳）
                 </div>
-                <div className="text-xs text-indigo-600 mt-1.5 font-medium">
-                  滿分：{selectedAssignment.totalMarks} 分 ｜ 截止日期：{selectedAssignment.dueDate}
-                </div>
+                <h3 className="text-lg font-bold text-slate-900 mt-1">
+                  {selectedAssignment.title}
+                </h3>
+              </div>
+              <div className="text-xs font-medium text-indigo-800 bg-white px-3 py-1.5 rounded-lg border border-indigo-100">
+                滿分：{selectedAssignment.totalMarks} 分 ｜ 截止：{selectedAssignment.dueDate}
+              </div>
+            </div>
+
+            <div className="rounded-xl bg-white/90 border border-indigo-100 px-3.5 py-2.5 text-xs sm:text-sm text-indigo-950">
+              1. 細閱以下題目 → 2. 在白紙／功課簿寫上題號（Q1、Q2、Q3）及簡短答案 → 3. 填寫下方資料並用手機拍照上傳。
+            </div>
+
+            {selectedAssignment.questions && selectedAssignment.questions.length > 0 ? (
+              <div className="space-y-3">
+                {selectedAssignment.questions.map((q, idx) => (
+                  <div
+                    key={idx}
+                    className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm"
+                  >
+                    <div className="flex items-center justify-between text-sm text-slate-600 mb-2 pb-1.5 border-b border-slate-100">
+                      <span className="font-semibold text-slate-900">{q.questionNo}</span>
+                      <span>（{q.marks} 分）</span>
+                    </div>
+                    <p className="font-normal text-[15px] leading-relaxed text-slate-800 whitespace-pre-line">
+                      {q.scenario}
+                    </p>
+                    <p className="mt-3 font-normal text-[15px] leading-relaxed text-slate-800 whitespace-pre-line">
+                      作業要求：{'\n'}
+                      {q.requirement}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="bg-white rounded-xl border border-slate-200 p-4 text-[15px] leading-relaxed text-slate-800 whitespace-pre-line font-normal">
+                {selectedAssignment.questionSummary}
               </div>
             )}
           </div>
+        )}
+      </div>
 
+      {/* Submission Form Card */}
+      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6">
+        <form onSubmit={handleSubmit} className="space-y-5">
           {/* Step 2: Student Info */}
           <div>
             <label className="block text-sm font-semibold text-slate-700 mb-1.5">
@@ -376,7 +451,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
           {/* Step 3: Mobile / iPad Camera & Photo Upload */}
           <div>
             <label className="block text-sm font-semibold text-slate-700 mb-1.5">
-              3. 拍攝或上傳功課相片（支援多頁，最多 6 張）
+              3. 拍攝或上傳手寫答案相片（支援多頁，最多 6 張）
             </label>
             <div className="grid grid-cols-2 gap-3">
               <button
