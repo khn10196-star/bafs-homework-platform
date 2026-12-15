@@ -2,6 +2,14 @@ import * as XLSX from 'xlsx';
 import { AppLang, Assignment, ClassReportStats, Submission } from '../types';
 import { formatStudentAlias, getAssignmentTitle } from './i18n';
 
+export function isSubmissionPending(sub: Submission): boolean {
+  return !sub.teacherReviewed && sub.grading?.gradedBy === 'pending-review';
+}
+
+export function isSubmissionDemo(sub: Submission): boolean {
+  return !sub.teacherReviewed && sub.grading?.gradedBy === 'demo-simulator';
+}
+
 export function getEffectiveScore(sub: Submission): number {
   return typeof sub.teacherOverrideScore === 'number'
     ? sub.teacherOverrideScore
@@ -22,7 +30,9 @@ export function buildClassReportStats(
       ? Math.min(100, Math.round((submittedCount / assignment.totalStudents) * 100))
       : 0;
 
-  const scores = subs.map(getEffectiveScore);
+  // Exclude pending-review (ungraded) uploads from class score averages so they don't skew mean to 0%
+  const gradedSubs = subs.filter((s) => !isSubmissionPending(s));
+  const scores = gradedSubs.map(getEffectiveScore);
   const averageScore =
     scores.length > 0
       ? Number((scores.reduce((a, b) => a + b, 0) / scores.length).toFixed(1))
@@ -33,7 +43,7 @@ export function buildClassReportStats(
   const lowestScore = scores.length > 0 ? Math.min(...scores) : 0;
   const passThreshold = assignment.totalMarks * 0.5;
   const passCount = scores.filter((sc) => sc >= passThreshold).length;
-  const passRate = submittedCount > 0 ? Math.round((passCount / submittedCount) * 100) : 0;
+  const passRate = gradedSubs.length > 0 ? Math.round((passCount / gradedSubs.length) * 100) : 0;
 
   // Per-question accuracy & common mistakes
   const qMap = new Map<
@@ -50,7 +60,7 @@ export function buildClassReportStats(
   // Concept weakness aggregation
   const conceptMap = new Map<string, { errorCount: number; students: Set<string> }>();
 
-  for (const sub of subs) {
+  for (const sub of gradedSubs) {
     const label = `${sub.studentClass} ${formatStudentAlias(sub.studentName, lang)}`;
     for (const q of sub.grading.questions) {
       const entry = qMap.get(q.questionNo) || {
@@ -100,7 +110,7 @@ export function buildClassReportStats(
     }))
     .sort((a, b) => b.errorCount - a.errorCount);
 
-  const studentsNeedingFollowUp = subs
+  const studentsNeedingFollowUp = gradedSubs
     .filter((s) => getEffectiveScore(s) < assignment.totalMarks * 0.6)
     .sort((a, b) => getEffectiveScore(a) - getEffectiveScore(b));
 
@@ -195,7 +205,7 @@ export function exportClassReportToExcel(
           'Final Marks',
           'Max Marks',
           'AI Marks',
-          'Review Status',
+          'Grading Status',
           'Submitted At',
           'AI Overall Feedback',
           'Teacher Comment',
@@ -206,28 +216,42 @@ export function exportClassReportToExcel(
           '最終分數',
           '滿分',
           'AI原評分',
-          '老師覆核',
+          '批改狀態',
           '提交時間',
           'AI整體評語',
           '老師評語',
         ],
-    ...filteredSubs.map((s) => [
-      s.studentClass,
-      formatStudentAlias(s.studentName, lang),
-      getEffectiveScore(s),
-      s.grading.maxScore,
-      s.grading.totalScore,
-      s.teacherReviewed
+    ...filteredSubs.map((s) => {
+      const pending = isSubmissionPending(s);
+      const demo = isSubmissionDemo(s);
+      const statusText = pending
+        ? isEn
+          ? 'Pending AI Marking'
+          : '待 AI 批改'
+        : demo
+        ? isEn
+          ? 'Old Demo Simulator (Re-grade needed)'
+          : '舊模擬示範（須重批）'
+        : s.teacherReviewed
         ? isEn
           ? 'Reviewed'
-          : '已覆核'
+          : '老師已覆核'
         : isEn
-        ? 'Pending'
-        : '待覆核',
-      new Date(s.submittedAt).toLocaleString(isEn ? 'en-HK' : 'zh-HK'),
-      s.grading.overallFeedback,
-      s.teacherComment || '',
-    ]),
+        ? `AI Marked (${s.grading.gradedBy})`
+        : `AI 已批改 (${s.grading.gradedBy})`;
+
+      return [
+        s.studentClass,
+        formatStudentAlias(s.studentName, lang),
+        pending ? (isEn ? 'Pending' : '待批改') : getEffectiveScore(s),
+        s.grading.maxScore,
+        pending ? (isEn ? 'Pending' : '待批改') : s.grading.totalScore,
+        statusText,
+        new Date(s.submittedAt).toLocaleString(isEn ? 'en-HK' : 'zh-HK'),
+        s.grading.overallFeedback,
+        s.teacherComment || '',
+      ];
+    }),
   ];
   const wsStudents = XLSX.utils.aoa_to_sheet(studentRows);
   XLSX.utils.book_append_sheet(wb, wsStudents, isEn ? 'Student Records' : '學生批改記錄');

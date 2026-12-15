@@ -76,8 +76,8 @@ export default function App() {
       ? `OpenRouter 已連線 (${aiConfig.model})`
       : `AI Studio 已連線 (${aiConfig.model})`
     : lang === 'en'
-    ? 'Demo AI Simulator (Connect in Settings)'
-    : '內置模擬 AI（按設定接駁免費 Express Mode）';
+    ? 'No AI Key (Tap ⚙️ to Connect)'
+    : '未設 AI 金鑰（按 ⚙️ 設定高精度 AI）';
 
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col">
@@ -187,6 +187,8 @@ export default function App() {
             lang={lang}
             assignments={assignments}
             initialCode={urlCode}
+            aiConfig={aiConfig}
+            onOpenSettings={() => setShowSettings(true)}
             onSubmissionCreated={(sub) => {
               setSubmissions((prev) => [sub, ...prev]);
               setSyncStatus(getCloudSyncStatus());
@@ -197,6 +199,8 @@ export default function App() {
             lang={lang}
             assignments={assignments}
             submissions={submissions}
+            aiConfig={aiConfig}
+            onOpenSettings={() => setShowSettings(true)}
             onRefresh={loadData}
           />
         )}

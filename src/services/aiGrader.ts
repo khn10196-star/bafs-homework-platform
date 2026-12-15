@@ -9,31 +9,129 @@ export interface AIConfig {
   model: string;
 }
 
-export const DEFAULT_MODELS: Record<AIProvider, string[]> = {
-  vertex_express: ['gemini-2.5-flash', 'gemini-3-flash-preview', 'gemini-2.5-flash-lite'],
-  openrouter: [
-    'google/gemini-2.5-flash',
-    'google/gemini-2.5-flash-lite',
-    'qwen/qwen2.5-vl-72b-instruct:free',
+export interface AIModelOption {
+  id: string;
+  labelZh: string;
+  labelEn: string;
+}
+
+export const PENDING_REVIEW_GRADER = 'pending-review';
+
+export const MODEL_OPTIONS: Record<AIProvider, AIModelOption[]> = {
+  vertex_express: [
+    {
+      id: 'gemini-3.1-pro-preview',
+      labelZh: 'Gemini 3.1 Pro（推薦・官方免費額度・深度推理）',
+      labelEn: 'Gemini 3.1 Pro (Recommended • Official Free Tier • Deep Thinking)',
+    },
+    {
+      id: 'gemini-4-carbon',
+      labelZh: 'Gemini 4 Carbon（Google 最強旗艦・極低幻覺・免費限流較嚴）',
+      labelEn: 'Gemini 4 Carbon (Google Flagship • Lowest Hallucination • Strict Rate Limit)',
+    },
+    {
+      id: 'gemini-4-neon',
+      labelZh: 'Gemini 4 Neon（近旗艦高精度・速度較快）',
+      labelEn: 'Gemini 4 Neon (Near-Flagship Accuracy • Faster)',
+    },
+    {
+      id: 'gemini-2.5-pro',
+      labelZh: 'Gemini 2.5 Pro（穩定高精度・10 次/分鐘）',
+      labelEn: 'Gemini 2.5 Pro (Stable Pro • 10 RPM)',
+    },
+    {
+      id: 'gemini-3-flash-preview',
+      labelZh: 'Gemini 3 Flash（快速輕量）',
+      labelEn: 'Gemini 3 Flash (Fast & Light)',
+    },
   ],
-  ai_studio: ['gemini-2.5-flash', 'gemini-3-flash-preview', 'gemini-2.5-flash-lite'],
+  openrouter: [
+    {
+      id: 'anthropic/claude-opus-5.5',
+      labelZh: 'Claude Opus 5.5（實測手寫 OCR #1 最強・約 HK$0.15/份）',
+      labelEn: 'Claude Opus 5.5 (#1 Measured OCR Accuracy • ~HK$0.15/paper)',
+    },
+    {
+      id: 'google/gemini-4-carbon',
+      labelZh: 'Gemini 4 Carbon（Google 最強旗艦・約 HK$0.12/份）',
+      labelEn: 'Gemini 4 Carbon (Google Flagship • ~HK$0.12/paper)',
+    },
+    {
+      id: 'anthropic/claude-sonnet-5.5',
+      labelZh: 'Claude Sonnet 5.5（超高精度性價比・約 HK$0.07/份）',
+      labelEn: 'Claude Sonnet 5.5 (High Accuracy Value • ~HK$0.07/paper)',
+    },
+    {
+      id: 'google/gemini-3.1-pro-preview',
+      labelZh: 'Gemini 3.1 Pro（強推理＋抵用・約 HK$0.07/份）',
+      labelEn: 'Gemini 3.1 Pro (Strong Reasoning • ~HK$0.07/paper)',
+    },
+    {
+      id: 'openai/gpt-6.2-sol-pro',
+      labelZh: 'GPT-6.2 Sol Pro（OpenAI 視覺推理・約 HK$0.07/份）',
+      labelEn: 'GPT-6.2 Sol Pro (OpenAI Visual Reasoning • ~HK$0.07/paper)',
+    },
+    {
+      id: 'google/gemini-3.8-flash',
+      labelZh: 'Gemini 3.8 Flash（高準確低價・約 HK$0.02/份）',
+      labelEn: 'Gemini 3.8 Flash (Accurate Budget • ~HK$0.02/paper)',
+    },
+    {
+      id: 'google/gemma-4-31b-it:free',
+      labelZh: 'Gemma 4 31B（免費體驗・精度不及旗艦）',
+      labelEn: 'Gemma 4 31B (Free Tier • Lower Accuracy)',
+    },
+    {
+      id: 'nvidia/nemotron-3.5-super-vl:free',
+      labelZh: 'Nemotron 3.5 Super VL（免費視覺備用）',
+      labelEn: 'Nemotron 3.5 Super VL (Free Vision Backup)',
+    },
+  ],
+  ai_studio: [
+    {
+      id: 'gemini-3.1-pro-preview',
+      labelZh: 'Gemini 3.1 Pro（深度推理）',
+      labelEn: 'Gemini 3.1 Pro (Deep Thinking)',
+    },
+    {
+      id: 'gemini-4-neon',
+      labelZh: 'Gemini 4 Neon（近旗艦高精度）',
+      labelEn: 'Gemini 4 Neon (Near-Flagship Accuracy)',
+    },
+    {
+      id: 'gemini-2.5-pro',
+      labelZh: 'Gemini 2.5 Pro（穩定高精度）',
+      labelEn: 'Gemini 2.5 Pro (Stable Pro)',
+    },
+    {
+      id: 'gemini-3-flash-preview',
+      labelZh: 'Gemini 3 Flash（快速輕量）',
+      labelEn: 'Gemini 3 Flash (Fast & Light)',
+    },
+  ],
+};
+
+export const DEFAULT_MODELS: Record<AIProvider, string[]> = {
+  vertex_express: MODEL_OPTIONS.vertex_express.map((m) => m.id),
+  openrouter: MODEL_OPTIONS.openrouter.map((m) => m.id),
+  ai_studio: MODEL_OPTIONS.ai_studio.map((m) => m.id),
 };
 
 export function getProviderLabel(provider: AIProvider, lang: AppLang): string {
   if (lang === 'en') {
     if (provider === 'vertex_express') {
-      return 'Google Cloud Express Mode (HK Direct, No VPN)';
+      return 'Google Cloud Express Mode (HK Direct, Free 90 Days, No Card)';
     }
     if (provider === 'openrouter') {
-      return 'OpenRouter (HK Direct Backup)';
+      return 'OpenRouter (HK Direct — Unlocks Claude Opus 5.5 & Gemini 4 Carbon)';
     }
     return 'Google AI Studio (Non-HK IP Required)';
   }
   if (provider === 'vertex_express') {
-    return 'Google Cloud Express Mode（香港免 VPN 推薦）';
+    return 'Google Cloud Express Mode（香港免 VPN・免信用卡免費 90 日）';
   }
   if (provider === 'openrouter') {
-    return 'OpenRouter（香港免 VPN 備用）';
+    return 'OpenRouter（香港免 VPN・可選最強 Claude Opus 5.5 / Gemini 4）';
   }
   return 'Google AI Studio（需非香港 IP）';
 }
@@ -96,7 +194,157 @@ export function saveAIConfig(config: AIConfig): void {
   }
 }
 
-function buildBafsGradingPrompt(assignment: Assignment, lang: AppLang): string {
+export function buildPendingReviewResult(
+  assignment: Assignment,
+  lang: AppLang = 'zh'
+): GradingResult {
+  const isEn = lang === 'en';
+  return {
+    totalScore: 0,
+    maxScore: assignment.totalMarks,
+    overallFeedback: isEn
+      ? 'Homework photo uploaded safely! Because this device has no AI API key configured, no instant AI marking was run (we never fabricate scores). Your teacher will run high-precision AI marking from the Teacher Dashboard.'
+      : '功課相片已安全上傳至雲端！由於此裝置未設定 AI API Key，系統不會自行模擬分數或假裝批改；老師稍後會於「老師後台」以高精度 AI 為你逐題批改及覆核。',
+    strengths: [],
+    weaknesses: [],
+    questions: [],
+    gradedBy: PENDING_REVIEW_GRADER,
+    gradedAt: new Date().toISOString(),
+  };
+}
+
+function parseJsonObjectSafe(rawText: string, lang: AppLang): Record<string, unknown> {
+  const stripped = rawText
+    .replace(/^```(?:json)?\s*/i, '')
+    .replace(/\s*```$/i, '')
+    .trim();
+
+  try {
+    return JSON.parse(stripped) as Record<string, unknown>;
+  } catch {
+    const firstBrace = stripped.indexOf('{');
+    const lastBrace = stripped.lastIndexOf('}');
+    if (firstBrace >= 0 && lastBrace > firstBrace) {
+      return JSON.parse(stripped.slice(firstBrace, lastBrace + 1)) as Record<string, unknown>;
+    }
+    throw new Error(
+      lang === 'en'
+        ? 'The AI response was not valid JSON. Please try again.'
+        : 'AI 回傳格式並非有效 JSON，請重試一次。'
+    );
+  }
+}
+
+/**
+ * STAGE 1: BLIND OCR TRANSCRIPTION PROMPT (ZERO MARKING SCHEME / ZERO ANSWERS!)
+ * Seeing only the images prevents the vision model from leaking model answers onto blank paper.
+ */
+function buildBlindOcrPrompt(assignment: Assignment): string {
+  if (assignment.category === 'accounting') {
+    return `You are a strict forensic handwriting transcriber for student accounting worksheets. You do NOT have the marking scheme and you MUST NOT grade or guess anything.
+
+【Task】
+Examine the attached student photo(s) carefully. List EVERY T-account (ledger account) visibly drawn and written by hand on the paper.
+For each T-account visible on the paper:
+- Record its exact written heading/title.
+- Transcribe EVERY Debit (left-side) line row-by-row verbatim: date, account name/particulars, figure.
+- Transcribe EVERY Credit (right-side) line row-by-row verbatim: date, account name/particulars, figure.
+- Transcribe any totals, Balance c/d (結餘轉下), and Balance b/d (承上結餘) exactly as written.
+
+【STRICT ANTI-HALLUCINATION RULES】
+1. Read ONLY what is physically written in the image(s). Copy spelling, numbers, abbreviations, and blank entries verbatim — do NOT "fix" student errors or fill in missing dates, missing account names, or missing digits.
+2. If an image is blank, only has doodles/irrelevant text, or has fewer T-accounts than expected, list ONLY what is actually visible. If a T-account heading is drawn with empty rows, record verbatimText as "EMPTY / BLANK T-ACCOUNT". If NO T-accounts appear anywhere on the paper, return a single item with attempted: false and verbatimText: "NOT ATTEMPTED / BLANK".
+3. Ignore any student real name if written.
+
+Return ONLY valid JSON (no Markdown fences):
+{
+  "pageOverview": "Concise factual description of what handwriting is physically visible across the photo(s), including completely blank areas",
+  "transcribedItems": [
+    {
+      "label": "Account title exactly as written on paper (or 'Whole Sheet')",
+      "attempted": true,
+      "verbatimText": "Exact Debit rows, Credit rows, totals, and balances copied verbatim, or 'NOT ATTEMPTED / BLANK'",
+      "unclearNotes": "Note any crossed-out text, smudges, or illegible characters (or empty string)"
+    }
+  ]
+}`;
+  }
+
+  const questionHeaders =
+    assignment.questions && assignment.questions.length > 0
+      ? assignment.questions
+          .map((q, idx) => q.questionNoEn || q.questionNo || `Q${idx + 1}`)
+          .join(', ')
+      : 'Q1, Q2, ...';
+
+  return `You are a strict forensic handwriting transcriber. You do NOT have the questions or model answers, and you MUST NOT grade, complete, or guess anything.
+
+【Task】
+Examine the attached student photo(s) carefully. Expected question labels on the sheet may include: ${questionHeaders}.
+Check EVERY expected question and also list any numbered handwritten answers visibly written on the paper.
+Copy the student's exact handwritten Chinese and/or English words, numbers, and symbols character-for-character.
+
+【STRICT ANTI-HALLUCINATION RULES】
+1. Transcribe ONLY what is physically visible on the paper. NEVER invent missing sentences, keywords, or answers.
+2. If a question number is NOT answered anywhere in the photo(s), or only the question number is written with blank space after it, you MUST set "attempted": false and "verbatimText": "NOT ATTEMPTED / BLANK".
+3. Preserve misspellings, incomplete phrases, or wrong terminology verbatim so Stage 2 can grade accurately.
+
+Return ONLY valid JSON (no Markdown fences):
+{
+  "pageOverview": "Concise factual description of what handwriting and blank areas are physically visible across the photo(s)",
+  "transcribedItems": [
+    {
+      "label": "e.g. Q1",
+      "attempted": true,
+      "verbatimText": "Exact handwritten text copied verbatim, or 'NOT ATTEMPTED / BLANK'",
+      "unclearNotes": "Any illegible or crossed-out parts (or empty string)"
+    }
+  ]
+}`;
+}
+
+function formatBlindOcrTranscript(rawText: string, lang: AppLang): string {
+  try {
+    const parsed = parseJsonObjectSafe(rawText, lang);
+    const overview = typeof parsed.pageOverview === 'string' ? parsed.pageOverview.trim() : '';
+    const items = Array.isArray(parsed.transcribedItems) ? parsed.transcribedItems : [];
+    const lines: string[] = [];
+    if (overview) {
+      lines.push(lang === 'en' ? `Page Overview: ${overview}` : `頁面總覽：${overview}`);
+    }
+    for (const item of items) {
+      if (!item || typeof item !== 'object') continue;
+      const obj = item as Record<string, unknown>;
+      const label = String(obj.label || 'Item');
+      const attempted = Boolean(obj.attempted);
+      const verbatim = String(obj.verbatimText || '').trim() || 'NOT ATTEMPTED / BLANK';
+      const unclear = typeof obj.unclearNotes === 'string' ? obj.unclearNotes.trim() : '';
+      const statusTag = attempted
+        ? lang === 'en'
+          ? '[Written]'
+          : '[已手寫作答]'
+        : lang === 'en'
+        ? '[NOT ATTEMPTED / BLANK]'
+        : '[未作答／留空]';
+      lines.push(`- ${label} ${statusTag}: ${verbatim}${unclear ? ` (${unclear})` : ''}`);
+    }
+    if (lines.length > 0) {
+      return lines.join('\n');
+    }
+  } catch {
+    // Fallback cleanly to trimmed raw output
+  }
+  return rawText.trim();
+}
+
+/**
+ * STAGE 2: STRICT VERIFICATION & MARKING PROMPT
+ */
+function buildBafsGradingPrompt(
+  assignment: Assignment,
+  lang: AppLang,
+  blindOcrTranscript: string
+): string {
   const categoryLabel =
     assignment.category === 'accounting'
       ? 'HKDSE BAFS 基本會計／複式記帳與 T 帳結平題目（同時支援中文或英文手寫作答）'
@@ -125,14 +373,16 @@ function buildBafsGradingPrompt(assignment: Assignment, lang: AppLang): string {
       ? `
 【T 帳逐項評分嚴格規則】
 - 學生可用「中文」或「英文」手寫 T 帳（例如「銀行存款／資本／購貨／銷貨／恆通公司」或「Cash at bank / Capital / Purchases / Sales / Hang Tung Co.」），兩種語言同等計分！
-- 請在回傳的 questions 陣列中，以「每個 T 帳作為一個獨立項目」（例如「1. 銀行存款帳 / Cash at bank」或英文模式下「1. Cash at bank」）逐帳詳細核對並計分。
+- 你必須在回傳的 questions 陣列中列出評分準則要求的「每一個 T 帳」（例如全部 5 個所需 T 帳，即使其中某些 T 帳學生完全沒有畫／留空亦須列出，並評為 0 分及 "wrong"！）。
 - 每宗交易分錄項目（滿分 2 分）：
   * 日期、對方帳名、數字、T 帳名稱及借貸方向全部正確 → 2 分；
-  * T 帳、借貸方向與對方帳名正確，但「日期錯誤／漏寫」或「數字錯誤」→ 每錯一項扣 1 分（錯其中一項得 1 分，兩者皆錯得 0 分）；
-  * 若「對方帳名寫錯」、「入錯 T 帳」或「借貸方向倒轉」→ 該項 0 分。
+  * T 帳、借貸方向與對方帳名正確，但「日期錯誤／漏寫」或「數字錯誤」→ 每錯一項扣 1 分（只錯其一得 1 分；兩者皆錯或漏答得 0 分）；
+  * 若「對方帳名寫錯」、「入錯 T 帳」、「借貸方向倒轉」或「漏寫該筆分錄」→ 該項 0 分。
 - 每個 T 帳月底結平（滿分 1 分）：須寫對結餘日期（11月30日 / Nov 30）、正確文字「結餘轉下」（Balance c/d）與「承上結餘」（Balance b/d，12月1日 / Dec 1）、雙邊合計相等及正確金額方得 1 分；漏寫或只簡寫「轉下／承上」（或僅寫 "c/d" / "b/d"）得 0 分並需提醒。
-- 請於每個 T 帳的 mistakeExplanation 內逐項列出各分錄及結平得分，讓同學一目了然！`
-      : '';
+- 請於每個 T 帳的 mistakeExplanation 內逐項列明各筆分錄及結平的分數加總（例如：分錄A +2、分錄B 0、結平 0 = 2/9），確保加總與該項 score 完全一致！`
+      : `
+【問答題逐題核對規則】
+- 必須列出此功課所有要求的題號（例如 Q1、Q2、Q3），不得略過學生沒有作答的題目！任何沒有作答或留空的題目／小題一律必須列為 0 分及 status: "wrong"。`;
 
   const outputLanguageInstruction =
     lang === 'en'
@@ -147,7 +397,14 @@ function buildBafsGradingPrompt(assignment: Assignment, lang: AppLang): string {
 - 所有 JSON 回傳文字（overallFeedback、strengths、weaknesses、questionNo、studentAnswerRecognized、mistakeExplanation、correctAnswer、bafsConceptTag）請一律以親切、清晰的香港繁體中文書面語撰寫，並採用香港教育局（EDB 2025）標準術語。
 - 評語中只須稱呼「同學」，即使相片中出現任何真實姓名亦毋須辨識或記錄於評語中。`;
 
-  return `你是一位資深的香港中學文憑試（HKDSE）企業、會計與財務概論（BAFS）科老師，請嚴格根據香港教育局（EDB 2025）標準繁體中文及英文術語批改學生剛拍照上傳的手寫功課。
+  const notAttemptedText = lang === 'en' ? 'Not attempted (blank on paper)' : '未作答（紙上留空）';
+
+  return `你是一位資深的香港中學文憑試（HKDSE）企業、會計與財務概論（BAFS）科閱卷主任。現在進行「步驟 2 嚴格核對與評分」。你面前同時有：
+(A) 學生上傳的手寫功課相片原圖；及
+(B) 步驟 1 在沒有任何標準答案下進行「盲測逐字 OCR」所抄錄的學生手寫原始內容。
+
+【步驟 1 盲測手寫逐字謄寫記錄（供交叉核對防幻覺）】
+${blindOcrTranscript || '(No transcription text)'}
 
 【功課資料】
 - 功課名稱：${assignment.title}${assignment.titleEn ? ` (${assignment.titleEn})` : ''}
@@ -158,29 +415,32 @@ ${questionsBlock}
 【老師標準答案及評分準則（Marking Scheme）】
 ${assignment.markingScheme}
 
-【批改指引】
-1. 仔細辨識圖片中每一題的手寫作答內容（學生可能以繁體中文或英文作答，或簡稱如 Dr / Cr、Cash at bank / Bank）。
-2. 逐題（或逐個 T 帳）與標準答案及評分準則核對，判斷狀態為 "correct"（全對）、"partial"（部分正確）或 "wrong"（錯誤／漏答）。
-3. 若學生留空或字跡無法辨識，請明確指出該項目留空或未能辨識。
-4. 若學生有錯或被扣分，清楚指出錯處及改正方法。
-5. 為每題標記一個簡短的 BAFS 概念標籤（bafsConceptTag），方便系統彙整全班報告。
+【鐵律級防幻覺評分規定（極重要・務必嚴守）】
+1. 你必須「同時交叉比對」原圖相片及上述【步驟 1 盲測手寫逐字謄寫記錄】，先確認學生紙上究竟有沒有寫下該題或該 T 帳！
+2. **未作答／留空一律嚴格給 0 分**：凡【步驟 1】顯示為 [NOT ATTEMPTED / BLANK]、EMPTY 或圖片中根本沒有寫出該題／該 T 帳／某筆分錄，你必須：
+   - 將該題目／T 帳的 status 設為 "wrong"、score 嚴格設為 0；
+   - 將 studentAnswerRecognized 嚴格填寫為 "${notAttemptedText}"；
+   - 在 mistakeExplanation 明確指出「未有作答／該項目於紙上留空，故得 0 分」。
+3. **嚴禁虛構學生答案**：絕對不可將【老師標準答案】或【題目文字】當成學生手寫的內容寫進 studentAnswerRecognized，亦不可「腦補」學生本來沒有寫出來的分錄、日期或論點。
+4. 嚴格扣分不得鬆手：凡缺少日期、數字寫錯、帳名寫錯（如把支票寫成現金／Cash）、借貸方向錯、只簡寫「轉下／承上」或「c/d／b/d」、或短答題沒有結合個案解釋，均必須按評分準則嚴格扣分，並精確核對分數加總。
+5. 為每題標記簡短 BAFS 概念標籤（bafsConceptTag），方便系統彙整全班報告。
 ${accountingTAccountGuide}
 ${outputLanguageInstruction}
 
 請嚴格只回傳以下 JSON 結構（不要加入任何 Markdown 標記）：
 {
-  "totalScore": 數字,
+  "totalScore": 數字（必須嚴格等於下方所有 questions[].score 之和）,
   "maxScore": ${assignment.totalMarks},
-  "overallFeedback": "${lang === 'en' ? '2-3 sentences of overall feedback for the student' : '給學生的整體評語（2-3句，先肯定優點，再指出最需要改善的地方）'}",
-  "strengths": ["${lang === 'en' ? 'Strength 1' : '做得好的地方1'}"],
-  "weaknesses": ["${lang === 'en' ? 'Weakness 1' : '需改善的弱點1'}"],
+  "overallFeedback": "${lang === 'en' ? '2-3 sentences of honest overall feedback (mention any unattempted questions clearly)' : '給學生的整體評語（2-3句，必須誠實反映已作答及未作答題目表現）'}",
+  "strengths": ["${lang === 'en' ? 'Genuine strength observed on paper (empty array [] if nothing correct)' : '相片中確實做得好的地方（如全卷未作答或全錯請留空陣列 []）'}"],
+  "weaknesses": ["${lang === 'en' ? 'Specific mistake or unattempted question' : '具體失分錯處或漏答題目'}"],
   "questions": [
     {
       "questionNo": "${lang === 'en' ? 'e.g. 1. Cash at bank or Q1' : '項目／題號（如：1. 銀行存款帳 或 Q1）'}",
       "status": "correct | partial | wrong",
       "score": 數字,
       "maxScore": 數字,
-      "studentAnswerRecognized": "...",
+      "studentAnswerRecognized": "${notAttemptedText} 或 逐字辨識到的學生作答內容",
       "mistakeExplanation": "...",
       "correctAnswer": "...",
       "bafsConceptTag": "..."
@@ -194,44 +454,43 @@ function parseGradingJson(
   assignment: Assignment,
   lang: AppLang
 ): Omit<GradingResult, 'gradedBy' | 'gradedAt'> {
-  const stripped = rawText
-    .replace(/^```(?:json)?\s*/i, '')
-    .replace(/\s*```$/i, '')
-    .trim();
-
-  let parsed: Record<string, unknown>;
-  try {
-    parsed = JSON.parse(stripped) as Record<string, unknown>;
-  } catch {
-    const firstBrace = stripped.indexOf('{');
-    const lastBrace = stripped.lastIndexOf('}');
-    if (firstBrace >= 0 && lastBrace > firstBrace) {
-      parsed = JSON.parse(stripped.slice(firstBrace, lastBrace + 1)) as Record<string, unknown>;
-    } else {
-      throw new Error(
-        lang === 'en'
-          ? 'The AI response was not valid JSON. Please try again.'
-          : 'AI 回傳格式並非有效 JSON，請重試一次。'
-      );
-    }
-  }
-
-  const normalizeStatus = (val: unknown): QuestionFeedback['status'] => {
-    if (val === 'correct' || val === 'partial' || val === 'wrong') return val;
-    return 'partial';
-  };
+  const parsed = parseJsonObjectSafe(rawText, lang);
 
   const questions: QuestionFeedback[] = Array.isArray(parsed.questions)
     ? parsed.questions.map((item, idx) => {
         const q = (item && typeof item === 'object' ? item : {}) as Record<string, unknown>;
+        const rawMax = Number(q.maxScore);
+        const maxScore = Number.isFinite(rawMax) && rawMax > 0 ? rawMax : 0;
+        const rawScore = Number(q.score);
+        let score = Number.isFinite(rawScore) ? Math.max(0, rawScore) : 0;
+        if (maxScore > 0) {
+          score = Math.min(maxScore, score);
+        }
+        score = Math.round(score * 10) / 10;
+
+        let status: QuestionFeedback['status'];
+        if (score <= 0) {
+          status = 'wrong';
+        } else if (maxScore > 0 && score >= maxScore) {
+          status = 'correct';
+        } else if (
+          q.status === 'correct' ||
+          q.status === 'partial' ||
+          q.status === 'wrong'
+        ) {
+          status = maxScore > 0 && score < maxScore && q.status === 'correct' ? 'partial' : q.status;
+        } else {
+          status = 'partial';
+        }
+
         return {
           questionNo: String(q.questionNo || `Q${idx + 1}`),
-          status: normalizeStatus(q.status),
-          score: Number(q.score) || 0,
-          maxScore: Number(q.maxScore) || 0,
+          status,
+          score,
+          maxScore,
           studentAnswerRecognized: String(
             q.studentAnswerRecognized ||
-              (lang === 'en' ? '(No answer recognised)' : '（未辨識到作答內容）')
+              (lang === 'en' ? 'Not attempted (blank on paper)' : '未作答（紙上留空）')
           ),
           mistakeExplanation: String(q.mistakeExplanation || ''),
           correctAnswer: String(q.correctAnswer || ''),
@@ -242,9 +501,20 @@ function parseGradingJson(
       })
     : [];
 
+  const maxScore = assignment.totalMarks > 0 ? assignment.totalMarks : Number(parsed.maxScore) || 0;
+  const computedSum =
+    questions.length > 0
+      ? Number(
+          Math.min(
+            maxScore || Infinity,
+            questions.reduce((acc, q) => acc + q.score, 0)
+          ).toFixed(1)
+        )
+      : Math.max(0, Math.min(maxScore || Infinity, Number(parsed.totalScore) || 0));
+
   return {
-    totalScore: Number(parsed.totalScore) || 0,
-    maxScore: Number(parsed.maxScore) || assignment.totalMarks,
+    totalScore: computedSum,
+    maxScore,
     overallFeedback: String(
       parsed.overallFeedback || (lang === 'en' ? 'Marking completed.' : '批改完成。')
     ),
@@ -254,16 +524,41 @@ function parseGradingJson(
   };
 }
 
+interface GoogleCallOptions {
+  temperature?: number;
+  deepThinking?: boolean;
+  maxOutputTokens?: number;
+  jsonMode?: boolean;
+}
+
+function buildGoogleThinkingConfig(
+  model: string,
+  deepThinking: boolean
+): Record<string, unknown> | undefined {
+  if (/^gemini-(4|3)/i.test(model)) {
+    return { thinkingLevel: deepThinking ? 'HIGH' : 'LOW' };
+  }
+  if (/^gemini-2\.5-pro/i.test(model)) {
+    return { thinkingBudget: deepThinking ? 8192 : 1024 };
+  }
+  if (/^gemini-2\.5-flash(?!-lite)/i.test(model)) {
+    return { thinkingBudget: deepThinking ? 8192 : 0 };
+  }
+  return undefined;
+}
+
 async function callGoogleEndpoint(
   provider: 'vertex_express' | 'ai_studio',
   apiKey: string,
   preferredModel: string,
   parts: Record<string, unknown>[],
-  lang: AppLang
+  lang: AppLang,
+  options: GoogleCallOptions = {}
 ): Promise<{ rawText: string; usedModel: string }> {
   const candidates = Array.from(
     new Set([preferredModel, ...DEFAULT_MODELS[provider]].filter(Boolean))
   );
+  const deepThinking = options.deepThinking ?? false;
 
   for (let i = 0; i < candidates.length; i++) {
     const model = candidates[i];
@@ -276,15 +571,24 @@ async function callGoogleEndpoint(
             model
           )}:generateContent?key=${encodeURIComponent(apiKey)}`;
 
+    const generationConfig: Record<string, unknown> = {
+      temperature: options.temperature ?? 0.1,
+      maxOutputTokens: options.maxOutputTokens ?? 16384,
+    };
+    if (options.jsonMode !== false) {
+      generationConfig.responseMimeType = 'application/json';
+    }
+    const thinkingConfig = buildGoogleThinkingConfig(model, deepThinking);
+    if (thinkingConfig) {
+      generationConfig.thinkingConfig = thinkingConfig;
+    }
+
     const res = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         contents: [{ role: 'user', parts }],
-        generationConfig: {
-          temperature: 0.2,
-          responseMimeType: 'application/json',
-        },
+        generationConfig,
       }),
     });
 
@@ -314,22 +618,28 @@ async function callGoogleEndpoint(
       if (res.status === 429) {
         throw new Error(
           lang === 'en'
-            ? 'Free-tier per-minute rate limit reached. Please wait about 30 seconds and try again.'
-            : '免費額度暫達每分鐘上限，請稍等約 30 秒後再提交。'
+            ? `Model "${model}" hit free-tier per-minute rate limit (429). Please wait ~30 seconds or switch to "gemini-3.1-pro-preview" / "gemini-2.5-pro" in Settings.`
+            : `模型「${model}」暫達免費每分鐘上限（429）。請稍等約 30 秒，或於「⚙️ 設定」改選較穩定的「gemini-3.1-pro-preview」／「gemini-2.5-pro」。`
         );
       }
       throw new Error(
         lang === 'en'
-          ? `AI engine error (${res.status}): ${errText.slice(0, 180)}`
-          : `AI 引擎呼叫失敗 (${res.status})：${errText.slice(0, 180)}`
+          ? `AI engine error (${res.status}): ${errText.slice(0, 200)}`
+          : `AI 引擎呼叫失敗 (${res.status})：${errText.slice(0, 200)}`
       );
     }
 
     const data = await res.json();
     const partsOut = data?.candidates?.[0]?.content?.parts;
-    const rawText = Array.isArray(partsOut)
-      ? partsOut.map((p: { text?: string }) => p?.text || '').join('').trim()
-      : '';
+    const answerParts = Array.isArray(partsOut)
+      ? partsOut.filter(
+          (p: { thought?: boolean; text?: string }) => !p?.thought && typeof p?.text === 'string'
+        )
+      : [];
+    const rawText = (answerParts.length > 0 ? answerParts : Array.isArray(partsOut) ? partsOut : [])
+      .map((p: { text?: string }) => p?.text || '')
+      .join('')
+      .trim();
 
     if (!rawText) {
       throw new Error(
@@ -349,36 +659,68 @@ async function callGoogleEndpoint(
   );
 }
 
+interface OpenRouterCallOptions {
+  temperature?: number;
+  maxTokens?: number;
+  jsonMode?: boolean;
+}
+
 async function callOpenRouterEndpoint(
   apiKey: string,
   model: string,
   prompt: string,
   images: CompressedImage[],
-  lang: AppLang
+  lang: AppLang,
+  options: OpenRouterCallOptions = {}
 ): Promise<{ rawText: string; usedModel: string }> {
   const content: Record<string, unknown>[] = [{ type: 'text', text: prompt }];
   for (const img of images) {
     content.push({
       type: 'image_url',
-      image_url: { url: img.dataUrl },
+      image_url: { url: img.aiDataUrl || img.dataUrl },
     });
   }
 
-  const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${apiKey}`,
-      'HTTP-Referer': window.location.origin,
-      'X-Title': 'CMACCK BAFS Homework Platform',
-    },
-    body: JSON.stringify({
+  const shouldUseJsonFormat =
+    options.jsonMode !== false &&
+    /^(openai|google)\//i.test(model) &&
+    !model.endsWith(':free');
+
+  const postRequest = async (useJsonFormat: boolean): Promise<Response> => {
+    const body: Record<string, unknown> = {
       model,
-      temperature: 0.2,
-      response_format: { type: 'json_object' },
+      temperature: options.temperature ?? 0.1,
+      max_tokens: options.maxTokens ?? 16384,
       messages: [{ role: 'user', content }],
-    }),
-  });
+    };
+    if (useJsonFormat) {
+      body.response_format = { type: 'json_object' };
+    }
+    return fetch('https://openrouter.ai/api/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${apiKey}`,
+        'HTTP-Referer': window.location.origin,
+        'X-Title': 'CMACCK BAFS Homework Platform',
+      },
+      body: JSON.stringify(body),
+    });
+  };
+
+  let res = await postRequest(shouldUseJsonFormat);
+  if (!res.ok && res.status === 400 && shouldUseJsonFormat) {
+    const firstErr = await res.text();
+    if (/response_format/i.test(firstErr)) {
+      res = await postRequest(false);
+    } else {
+      throw new Error(
+        lang === 'en'
+          ? `OpenRouter error (400): ${firstErr.slice(0, 200)}`
+          : `OpenRouter 呼叫失敗 (400)：${firstErr.slice(0, 200)}`
+      );
+    }
+  }
 
   if (!res.ok) {
     const errText = await res.text();
@@ -389,17 +731,24 @@ async function callOpenRouterEndpoint(
           : 'OpenRouter API Key 無效或已停用，請重新檢查金鑰。'
       );
     }
+    if (res.status === 402) {
+      throw new Error(
+        lang === 'en'
+          ? 'OpenRouter account credit is insufficient for this paid model. Please top up credits or switch to a free model.'
+          : 'OpenRouter 帳戶餘額不足以呼叫此付費模型，請增值或暫時切換免費模型。'
+      );
+    }
     if (res.status === 429) {
       throw new Error(
         lang === 'en'
-          ? 'OpenRouter per-minute rate limit reached. Please wait 30 seconds and try again.'
-          : 'OpenRouter 免費額度暫達每分鐘上限，請稍等約 30 秒後再提交。'
+          ? 'OpenRouter rate limit reached (429). Please wait 30 seconds and try again.'
+          : 'OpenRouter 暫達每分鐘請求上限（429），請稍等約 30 秒後再提交。'
       );
     }
     throw new Error(
       lang === 'en'
-        ? `OpenRouter error (${res.status}): ${errText.slice(0, 180)}`
-        : `OpenRouter 呼叫失敗 (${res.status})：${errText.slice(0, 180)}`
+        ? `OpenRouter error (${res.status}): ${errText.slice(0, 200)}`
+        : `OpenRouter 呼叫失敗 (${res.status})：${errText.slice(0, 200)}`
     );
   }
 
@@ -435,7 +784,7 @@ export async function testAIConnection(
     };
   }
 
-  const testPrompt = '請只回傳 JSON：{"ok":true}';
+  const testPrompt = 'Reply with valid JSON only: {"ok":true}';
   try {
     if (config.provider === 'openrouter') {
       const { usedModel } = await callOpenRouterEndpoint(
@@ -443,7 +792,8 @@ export async function testAIConnection(
         config.model || DEFAULT_MODELS.openrouter[0],
         testPrompt,
         [],
-        lang
+        lang,
+        { temperature: 0, maxTokens: 1024 }
       );
       return {
         ok: true,
@@ -460,7 +810,8 @@ export async function testAIConnection(
       apiKey,
       config.model || DEFAULT_MODELS[config.provider][0],
       [{ text: testPrompt }],
-      lang
+      lang,
+      { temperature: 0, deepThinking: false, maxOutputTokens: 1024 }
     );
     return {
       ok: true,
@@ -483,418 +834,135 @@ export async function testAIConnection(
   }
 }
 
-function buildDemoGradingResult(assignment: Assignment, lang: AppLang): GradingResult {
-  const now = new Date().toISOString();
-  const isEn = lang === 'en';
-
-  if (assignment.id === 'asg-taccount-01') {
-    if (isEn) {
-      return {
-        totalScore: 20,
-        maxScore: assignment.totalMarks,
-        overallFeedback:
-          'You have a good grasp of double-entry sides across the 5 T-accounts! Deductions were made for missing the date on Nov 24 and incomplete balancing in Cash at bank (-2 marks), a figure error in Purchases (-1 mark), and writing "Cash" instead of "Cash at bank" in Hang Tung Co. (-2 marks).',
-        strengths: [
-          'Capital and Sales accounts are completely accurate in dates, account names, figures and balancing (full marks)',
-          'Most entries follow proper Dr/Cr placement',
-        ],
-        weaknesses: [
-          'Cash at bank missed one date and omitted the full Balance c/d & Dec 1 Balance b/d wording',
-          'Cheque payment to a supplier must be posted as "Cash at bank", not "Cash"',
-        ],
-        questions: [
-          {
-            questionNo: '1. Cash at bank',
-            status: 'partial',
-            score: 7,
-            maxScore: 9,
-            studentAnswerRecognized:
-              'Dr: Nov 1 Capital $50 000, Nov 15 Sales $22 000; Cr: Hang Tung Co. $9 000 (missing date), Nov 28 Purchases $6 000; Nov 30 c/d $57 000 (missing Dec 1 Balance b/d)',
-            mistakeExplanation:
-              'Nov 1 Capital (2/2); Nov 15 Sales (2/2); Nov 24 Hang Tung Co. missing date (-1 mark -> 1/2); Nov 28 Purchases (2/2); Balancing wrote "c/d" only and omitted Dec 1 "Balance b/d" (0/1). Total: 7/9 marks.',
-            correctAnswer:
-              'Dr: Nov 1 Capital $50 000, Nov 15 Sales $22 000 (Total $72 000), Dec 1 Balance b/d $57 000; Cr: Nov 24 Hang Tung Co. $9 000, Nov 28 Purchases $6 000, Nov 30 Balance c/d $57 000 (Total $72 000).',
-            bafsConceptTag: 'Cash at bank Posting & Balancing',
-          },
-          {
-            questionNo: '2. Capital',
-            status: 'correct',
-            score: 3,
-            maxScore: 3,
-            studentAnswerRecognized:
-              'Cr: Nov 1 Cash at bank $50 000; Dr: Nov 30 Balance c/d $50 000; Cr: Dec 1 Balance b/d $50 000',
-            mistakeExplanation:
-              'Nov 1 Cash at bank $50 000 (2/2); Month-end balancing with Balance c/d and Dec 1 Balance b/d (1/1). Full marks!',
-            correctAnswer:
-              'Dr: Nov 30 Balance c/d $50 000; Cr: Nov 1 Cash at bank $50 000, Dec 1 Balance b/d $50 000.',
-            bafsConceptTag: 'Capital Posting & Balancing',
-          },
-          {
-            questionNo: '3. Purchases',
-            status: 'partial',
-            score: 4,
-            maxScore: 5,
-            studentAnswerRecognized:
-              'Dr: Nov 6 Hang Tung Co. $14 000, Nov 28 Cash at bank $60 000 (extra zero); Cr: Nov 30 Balance c/d; Dr: Dec 1 Balance b/d',
-            mistakeExplanation:
-              'Nov 6 Hang Tung Co. (2/2); Nov 28 Cash at bank figure written as $60 000 instead of $6 000 (-1 mark -> 1/2); Balancing steps correct (1/1). Total: 4/5 marks.',
-            correctAnswer:
-              'Dr: Nov 6 Hang Tung Co. $14 000, Nov 28 Cash at bank $6 000 (Total $20 000), Dec 1 Balance b/d $20 000; Cr: Nov 30 Balance c/d $20 000.',
-            bafsConceptTag: 'Purchases Posting & Balancing',
-          },
-          {
-            questionNo: '4. Hang Tung Co.',
-            status: 'partial',
-            score: 3,
-            maxScore: 5,
-            studentAnswerRecognized:
-              'Dr: Nov 24 Cash $9 000 (wrong account name), Nov 30 Balance c/d $5 000; Cr: Nov 6 Purchases $14 000, Dec 1 Balance b/d $5 000',
-            mistakeExplanation:
-              'Cr Nov 6 Purchases $14 000 (2/2); Dr Nov 24 wrote "Cash" for a cheque payment — wrong opposite account name (0/2), should be "Cash at bank"; Balancing correct (1/1). Total: 3/5 marks.',
-            correctAnswer:
-              'Dr: Nov 24 Cash at bank $9 000, Nov 30 Balance c/d $5 000 (Total $14 000); Cr: Nov 6 Purchases $14 000, Dec 1 Balance b/d $5 000.',
-            bafsConceptTag: 'Trade Payables Posting & Balancing',
-          },
-          {
-            questionNo: '5. Sales',
-            status: 'correct',
-            score: 3,
-            maxScore: 3,
-            studentAnswerRecognized:
-              'Cr: Nov 15 Cash at bank $22 000; Dr: Nov 30 Balance c/d $22 000; Cr: Dec 1 Balance b/d $22 000',
-            mistakeExplanation:
-              'Nov 15 Cash at bank $22 000 (2/2); Month-end balancing complete (1/1). Full marks!',
-            correctAnswer:
-              'Dr: Nov 30 Balance c/d $22 000; Cr: Nov 15 Cash at bank $22 000, Dec 1 Balance b/d $22 000.',
-            bafsConceptTag: 'Sales Posting & Balancing',
-          },
-        ],
-        gradedBy: 'demo-simulator',
-        gradedAt: now,
-      };
+function buildGoogleImageParts(prompt: string, images: CompressedImage[]): Record<string, unknown>[] {
+  const parts: Record<string, unknown>[] = [{ text: prompt }];
+  for (const img of images) {
+    const base64 = img.aiBase64 || img.base64;
+    if (base64) {
+      parts.push({
+        inlineData: {
+          mimeType: img.mimeType || 'image/jpeg',
+          data: base64,
+        },
+      });
     }
-
-    return {
-      totalScore: 20,
-      maxScore: assignment.totalMarks,
-      overallFeedback:
-        '同學已掌握大部分複式記帳方向，5 個 T 帳結構清楚！本次主要扣分在於：銀行存款帳漏寫 11月24日日期（-1 分）及結平寫法不完整（-1 分）、購貨帳 11月28日金額寫錯（-1 分），以及恆通公司帳誤將支票寫成「現金」（錯帳名 0 分，-2 分）。',
-      strengths: [
-        '資本帳及銷貨帳入帳方向、日期、金額及月底結平全部正確（均取滿分）',
-        '大部分分錄均能寫出完整日期及對應帳名',
-      ],
-      weaknesses: [
-        '銀行存款帳漏寫部分日期，結平時須完整寫出「結餘轉下」及下月1日「承上結餘」',
-        '以支票還款給供應商時應寫「銀行存款」，切勿誤寫「現金」',
-      ],
-      questions: [
-        {
-          questionNo: '1. 銀行存款帳',
-          status: 'partial',
-          score: 7,
-          maxScore: 9,
-          studentAnswerRecognized:
-            '借：11月1日 資本 $50 000、11月15日 銷貨 $22 000；貸：恆通公司 $9 000（漏寫日期）、11月28日 購貨 $6 000；11月30日 轉下 $57 000（漏寫12月1日承上結餘）',
-          mistakeExplanation:
-            '11月1日資本（2/2）；11月15日銷貨（2/2）；11月24日恆通公司漏寫日期扣 1 分（1/2）；11月28日購貨（2/2）；月底結平只寫「轉下」且漏寫 12月1日「承上結餘」（0/1）。合計 7/9 分。',
-          correctAnswer:
-            '借：11月1日 資本 $50 000、11月15日 銷貨 $22 000（合計 $72 000），12月1日 承上結餘 $57 000；貸：11月24日 恆通公司 $9 000、11月28日 購貨 $6 000、11月30日 結餘轉下 $57 000（合計 $72 000）。',
-          bafsConceptTag: '銀行存款帳入帳與結平',
-        },
-        {
-          questionNo: '2. 資本帳',
-          status: 'correct',
-          score: 3,
-          maxScore: 3,
-          studentAnswerRecognized:
-            '貸：11月1日 銀行存款 $50 000；借：11月30日 結餘轉下 $50 000；貸：12月1日 承上結餘 $50 000',
-          mistakeExplanation:
-            '11月1日銀行存款 $50 000（2/2）；月底結平「結餘轉下／承上結餘」（1/1）。作答完全正確！',
-          correctAnswer:
-            '借：11月30日 結餘轉下 $50 000；貸：11月1日 銀行存款 $50 000，12月1日 承上結餘 $50 000。',
-          bafsConceptTag: '資本帳入帳與結平',
-        },
-        {
-          questionNo: '3. 購貨帳',
-          status: 'partial',
-          score: 4,
-          maxScore: 5,
-          studentAnswerRecognized:
-            '借：11月6日 恆通公司 $14 000、11月28日 銀行存款 $60 000（數字多了一個零）；貸：11月30日 結餘轉下；12月1日 承上結餘',
-          mistakeExplanation:
-            '11月6日恆通公司（2/2）；11月28日銀行存款金額誤寫為 $60 000（應為 $6 000），錯數字扣 1 分（1/2）；月底結平步驟正確（1/1）。合計 4/5 分。',
-          correctAnswer:
-            '借：11月6日 恆通公司 $14 000、11月28日 銀行存款 $6 000（合計 $20 000），12月1日 承上結餘 $20 000；貸：11月30日 結餘轉下 $20 000。',
-          bafsConceptTag: '購貨帳入帳與結平',
-        },
-        {
-          questionNo: '4. 恆通公司帳',
-          status: 'partial',
-          score: 3,
-          maxScore: 5,
-          studentAnswerRecognized:
-            '借：11月24日 現金 $9 000（錯帳名）、11月30日 結餘轉下 $5 000；貸：11月6日 購貨 $14 000、12月1日 承上結餘 $5 000',
-          mistakeExplanation:
-            '貸方 11月6日購貨 $14 000（2/2）；借方 11月24日題目指明「以支票償還」，寫成「現金」屬於錯帳名得 0 分（0/2），應為「銀行存款」；月底結平正確（1/1）。合計 3/5 分。',
-          correctAnswer:
-            '借：11月24日 銀行存款 $9 000、11月30日 結餘轉下 $5 000（合計 $14 000）；貸：11月6日 購貨 $14 000，12月1日 承上結餘 $5 000。',
-          bafsConceptTag: '應付貨款帳戶入帳與結平',
-        },
-        {
-          questionNo: '5. 銷貨帳',
-          status: 'correct',
-          score: 3,
-          maxScore: 3,
-          studentAnswerRecognized:
-            '貸：11月15日 銀行存款 $22 000；借：11月30日 結餘轉下 $22 000；貸：12月1日 承上結餘 $22 000',
-          mistakeExplanation:
-            '11月15日銀行存款 $22 000（2/2）；月底結平「結餘轉下／承上結餘」（1/1）。作答完全正確！',
-          correctAnswer:
-            '借：11月30日 結餘轉下 $22 000；貸：11月15日 銀行存款 $22 000，12月1日 承上結餘 $22 000。',
-          bafsConceptTag: '銷貨帳入帳與結平',
-        },
-      ],
-      gradedBy: 'demo-simulator',
-      gradedAt: now,
-    };
   }
-
-  if (assignment.id === 'asg-ownership-01') {
-    if (isEn) {
-      return {
-        totalScore: 8,
-        maxScore: assignment.totalMarks,
-        overallFeedback:
-          'You clearly understand limited liability of a private limited company and public share issue for expansion! Deductions were made in Q2 (did not link to the flower shop scenario) and Q3(b) (explanation of the limitation was too brief).',
-        strengths: [
-          'Q1 accurately recommended a private limited company and explained protection of private flat and personal savings',
-          'Q3(a) clearly explained raising substantial capital from the public via stock exchange listing',
-        ],
-        weaknesses: [
-          'Q2 lacked application to buying refrigeration equipment or sharing deliveries and bookkeeping',
-          'Q3(b) only stated "high cost" without explaining disclosure of financial statements or regulatory compliance',
-        ],
-        questions: [
-          {
-            questionNo: 'Q1',
-            status: 'correct',
-            score: 3,
-            maxScore: 3,
-            studentAnswerRecognized:
-              'Private limited company. Shareholders enjoy limited liability, so his personal flat and savings will not be used to pay business debts.',
-            mistakeExplanation:
-              'Correct! Accurately stated "private limited company" and "limited liability" with clear application to C Ming’s personal assets.',
-            correctAnswer:
-              'Private limited company (1 mark). Owners enjoy limited liability, meaning liability is limited to capital invested and will not put his private flat or personal savings at risk (2 marks).',
-            bafsConceptTag: 'Private Limited Company & Limited Liability',
-          },
-          {
-            questionNo: 'Q2',
-            status: 'partial',
-            score: 2,
-            maxScore: 3,
-            studentAnswerRecognized:
-              'An advantage is having more capital and another person to help run the business.',
-            mistakeExplanation:
-              'Right direction (2/3 marks), but be sure to link directly to the flower shop case: e.g. K Ho can inject capital to buy refrigeration equipment or share daily deliveries and bookkeeping.',
-            correctAnswer:
-              'More sources of capital (K Ho can contribute capital for refrigeration equipment), division of labour (sharing deliveries and bookkeeping), or sharing risks and losses (3 marks).',
-            bafsConceptTag: 'Advantages of General Partnership',
-          },
-          {
-            questionNo: 'Q3 (a)-(b)',
-            status: 'partial',
-            score: 3,
-            maxScore: 4,
-            studentAnswerRecognized:
-              '(a) Can issue shares to the public on the stock market to fund ten new branches. (b) Higher set-up cost.',
-            mistakeExplanation:
-              '(a) Full marks (2/2). (b) Saying only "higher set-up cost" is too brief (1/2) — add "must disclose financial statements publicly (loss of confidentiality)" or "higher compliance/regulatory costs".',
-            correctAnswer:
-              '(a) Can issue shares to the public / raise capital via the stock exchange to open ten branches (2 marks). (b) Loss of financial privacy (must publish accounts) / dilution of family control or risk of hostile takeover / higher formation and compliance costs (2 marks).',
-            bafsConceptTag: 'Public Limited Company Capital & Limitations',
-          },
-        ],
-        gradedBy: 'demo-simulator',
-        gradedAt: now,
-      };
-    }
-
-    return {
-      totalScore: 8,
-      maxScore: assignment.totalMarks,
-      overallFeedback:
-        '你已掌握私人有限公司「有限債務責任」及公眾有限公司上市集資的核心概念！惟第 2 題只列出「更多資金」而未有結合花店添置冷藏設備的情景，以及第 3(b) 題未有解釋公眾有限公司的限制，合共扣去 2 分。',
-      strengths: [
-        '第 1 題準確建議私人有限公司並清楚解釋有限債務責任如何保障志明的個人住宅及儲蓄',
-        '第 3(a) 題清楚指出可透過公開發行股份籌集擴充十間分店所需資金',
-      ],
-      weaknesses: [
-        '第 2 題未有結合花店需要添置冷藏設備／分擔送貨與帳目管理作簡短說明',
-        '第 3(b) 題只寫「成本高」而未說明合規或公開財務報表等限制',
-      ],
-      questions: [
-        {
-          questionNo: 'Q1',
-          status: 'correct',
-          score: 3,
-          maxScore: 3,
-          studentAnswerRecognized:
-            '私人有限公司。因為股東享有有限債務責任，萬一虧損只須承擔已投入的資本，不會連累私人住宅及儲蓄。',
-          mistakeExplanation:
-            '作答正確！準確指出「私人有限公司」及「有限債務責任」，並能結合個人住宅與儲蓄作說明。',
-          correctAnswer:
-            '私人有限公司（1 分）。股東享有有限債務責任，只須以投入公司的資本為限承擔債務，不會連累其個人住宅及儲蓄（2 分）。',
-          bafsConceptTag: '私人有限公司與有限債務責任',
-        },
-        {
-          questionNo: 'Q2',
-          status: 'partial',
-          score: 2,
-          maxScore: 3,
-          studentAnswerRecognized: '好處是可以增加資金，以及多一個人幫忙做生意。',
-          mistakeExplanation:
-            '方向正確（得 2 分），但屬於「簡短應用題」時，建議補上一句結合情景：例如家豪可注入資本添置花店冷藏設備，或分擔日常送貨及帳目管理工作。',
-          correctAnswer:
-            '較多資金來源（家豪可注入額外資本添置冷藏設備），或分擔管理工作（協助送貨及帳目管理），或共同分擔風險／虧損（3 分）。',
-          bafsConceptTag: '普通合夥的好處',
-        },
-        {
-          questionNo: 'Q3 (a)-(b)',
-          status: 'partial',
-          score: 3,
-          maxScore: 4,
-          studentAnswerRecognized:
-            '(a) 可在股市公開賣股籌集資金開十間分店。(b) 成立成本較高。',
-          mistakeExplanation:
-            '(a) 完全正確（2 分）。(b) 只寫「成立成本較高」較籠統（得 1 分），建議補充「須遵守較嚴格法規／合規成本高」或「須公開財務報表，失去資料保密性」，即可取滿分。',
-          correctAnswer:
-            '(a) 可向公眾公開發行股份／透過股市集資以開辦十間分店（2 分）。(b) 須公開披露財務報表（失去保密性）／家族控制權可能被稀釋或面臨敵意收購／成立及合規成本較高（2 分）。',
-          bafsConceptTag: '公眾有限公司集資與限制',
-        },
-      ],
-      gradedBy: 'demo-simulator',
-      gradedAt: now,
-    };
-  }
-
-  if (isEn) {
-    return {
-      totalScore: Math.max(0, assignment.totalMarks - 2),
-      maxScore: assignment.totalMarks,
-      overallFeedback:
-        'Good attempt! Most BAFS concepts and steps are clear, with one minor area needing more detailed explanation.',
-      strengths: ['Clear structure and neat presentation'],
-      weaknesses: ['Remember to apply concepts directly to the case details'],
-      questions: [
-        {
-          questionNo: 'Q1',
-          status: 'partial',
-          score: Math.max(0, assignment.totalMarks - 2),
-          maxScore: assignment.totalMarks,
-          studentAnswerRecognized: '(Demo recognised response)',
-          mistakeExplanation: 'Add case-specific explanation to earn full marks.',
-          correctAnswer: 'Refer to the teacher marking scheme.',
-          bafsConceptTag: 'BAFS Application',
-        },
-      ],
-      gradedBy: 'demo-simulator',
-      gradedAt: now,
-    };
-  }
-
-  return {
-    totalScore: Math.max(0, assignment.totalMarks - 2),
-    maxScore: assignment.totalMarks,
-    overallFeedback:
-      '整體概念良好，大部分得分要點均準確！請留意日後結合題目情景補充說明以取得滿分。',
-    strengths: ['作答條理分明，能運用核心 BAFS 詞彙'],
-    weaknesses: ['部分小題可再結合題目情景補充細節'],
-    questions: [
-      {
-        questionNo: 'Q1',
-        status: 'partial',
-        score: Math.max(0, assignment.totalMarks - 2),
-        maxScore: assignment.totalMarks,
-        studentAnswerRecognized: '（示範辨識內容）',
-        mistakeExplanation: '方向正確，建議補上結合題目資料的簡短說明。',
-        correctAnswer: '請參閱老師標準答案與評分準則。',
-        bafsConceptTag: 'BAFS 概念應用',
-      },
-    ],
-    gradedBy: 'demo-simulator',
-    gradedAt: now,
-  };
+  return parts;
 }
 
 /**
- * Grades student homework photos using:
- * 1. Configured AI Provider (Google Cloud Express Mode for HK, OpenRouter, or AI Studio)
- * 2. Optional Firebase Cloud Function proxy (/api/grade) if deployed
- * 3. Built-in BAFS Demo Simulator fallback so teachers can preview the full UX immediately
+ * Two-stage anti-hallucination AI homework grading engine:
+ * - Stage 1: Blind OCR transcription (ZERO marking scheme) to record only visibly written text/blank areas
+ * - Stage 2: Deep-reasoning verification against BOTH original image(s) + Stage 1 verbatim transcript + Marking Scheme
+ * - No API Key: NEVER generates fake marks; returns pending-review state so teacher can batch-grade safely in Dashboard.
  */
 export async function gradeHomeworkWithAI(
   assignment: Assignment,
   images: CompressedImage[],
-  lang: AppLang = 'zh'
+  lang: AppLang = 'zh',
+  onProgress?: (stageText: string) => void
 ): Promise<GradingResult> {
-  const prompt = buildBafsGradingPrompt(assignment, lang);
   const config = getAIConfig();
   const proxyUrl = import.meta.env.VITE_GEMINI_PROXY_URL || '/api/grade';
 
-  // Mode A: User-configured AI Provider
+  // Mode A: User-configured real AI Vision Provider (Two-Stage Anti-Hallucination)
   if (config.apiKey) {
+    const blindPrompt = buildBlindOcrPrompt(assignment);
+
+    onProgress?.(
+      lang === 'en'
+        ? 'Step 1/2: High-resolution blind handwriting transcription (anti-hallucination)...'
+        : '步驟 1/2：正在以高解像度盲測逐字辨識手寫內容（防幻覺核查）...'
+    );
+
+    let rawOcrText = '';
+    let activeModel = config.model;
+
     if (config.provider === 'openrouter') {
-      const { rawText, usedModel } = await callOpenRouterEndpoint(
+      const stage1 = await callOpenRouterEndpoint(
         config.apiKey,
-        config.model,
-        prompt,
+        activeModel,
+        blindPrompt,
         images,
-        lang
+        lang,
+        { temperature: 0, maxTokens: 8192 }
       );
-      const parsed = parseGradingJson(rawText, assignment, lang);
+      rawOcrText = stage1.rawText;
+      activeModel = stage1.usedModel;
+    } else {
+      const stage1Parts = buildGoogleImageParts(blindPrompt, images);
+      const stage1 = await callGoogleEndpoint(
+        config.provider,
+        config.apiKey,
+        activeModel,
+        stage1Parts,
+        lang,
+        { temperature: 0, deepThinking: false, maxOutputTokens: 8192 }
+      );
+      rawOcrText = stage1.rawText;
+      activeModel = stage1.usedModel;
+    }
+
+    const ocrTranscript = formatBlindOcrTranscript(rawOcrText, lang);
+
+    onProgress?.(
+      lang === 'en'
+        ? 'Step 2/2: Deep-reasoning verification against Marking Scheme (15–45s)...'
+        : '步驟 2/2：AI 深度推理核對評分準則與驗算分數（約需 15–45 秒）...'
+    );
+
+    const gradingPrompt = buildBafsGradingPrompt(assignment, lang, ocrTranscript);
+
+    if (config.provider === 'openrouter') {
+      const stage2 = await callOpenRouterEndpoint(
+        config.apiKey,
+        activeModel,
+        gradingPrompt,
+        images,
+        lang,
+        { temperature: 0.1, maxTokens: 16384 }
+      );
+      const parsed = parseGradingJson(stage2.rawText, assignment, lang);
       return {
         ...parsed,
-        gradedBy: `openrouter:${usedModel}`,
+        ocrTranscript,
+        gradedBy: `openrouter:${stage2.usedModel}`,
         gradedAt: new Date().toISOString(),
       };
     }
 
-    const parts: Record<string, unknown>[] = [{ text: prompt }];
-    for (const img of images) {
-      parts.push({
-        inlineData: {
-          mimeType: img.mimeType,
-          data: img.base64,
-        },
-      });
-    }
-
-    const { rawText, usedModel } = await callGoogleEndpoint(
+    const stage2Parts = buildGoogleImageParts(gradingPrompt, images);
+    const stage2 = await callGoogleEndpoint(
       config.provider,
       config.apiKey,
-      config.model,
-      parts,
-      lang
+      activeModel,
+      stage2Parts,
+      lang,
+      { temperature: 0.1, deepThinking: true, maxOutputTokens: 16384 }
     );
-    const parsed = parseGradingJson(rawText, assignment, lang);
+    const parsed = parseGradingJson(stage2.rawText, assignment, lang);
     const prefix = config.provider === 'vertex_express' ? 'vertex-express' : 'ai-studio';
     return {
       ...parsed,
-      gradedBy: `${prefix}:${usedModel}`,
+      ocrTranscript,
+      gradedBy: `${prefix}:${stage2.usedModel}`,
       gradedAt: new Date().toISOString(),
     };
   }
 
-  // Mode B: Try Firebase Cloud Function Proxy if running on Firebase Hosting
+  // Mode B: Optional server-side proxy if configured in a Firebase Hosting setup
   if (window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1') {
     try {
+      const gradingPrompt = buildBafsGradingPrompt(assignment, lang, '');
       const proxyRes = await fetch(proxyUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          prompt,
-          images: images.map((i) => ({ mimeType: i.mimeType, base64: i.base64 })),
+          prompt: gradingPrompt,
+          images: images.map((i) => ({
+            mimeType: i.mimeType,
+            base64: i.aiBase64 || i.base64,
+          })),
         }),
       });
       if (proxyRes.ok) {
@@ -906,11 +974,10 @@ export async function gradeHomeworkWithAI(
         };
       }
     } catch {
-      // Fall through to demo mode if proxy is not yet deployed
+      // Proxy not deployed; fall through cleanly to pending-review
     }
   }
 
-  // Mode C: Built-in BAFS Demo Simulator (allows instant end-to-end UX testing)
-  await new Promise((r) => setTimeout(r, 1200));
-  return buildDemoGradingResult(assignment, lang);
+  // Mode C: No API key configured -> NEVER fabricate marks or student answers
+  return buildPendingReviewResult(assignment, lang);
 }

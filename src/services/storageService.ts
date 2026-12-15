@@ -465,3 +465,51 @@ export async function updateSubmissionReview(
   const updated = list.map((s) => (s.id === submissionId ? { ...s, ...patch } : s));
   localStorage.setItem(SUBMISSIONS_KEY, JSON.stringify(updated));
 }
+
+export async function updateSubmissionGrading(
+  submissionId: string,
+  grading: Submission['grading']
+): Promise<void> {
+  const cleanGrading = JSON.parse(JSON.stringify(grading));
+  if (rtdb) {
+    try {
+      await update(ref(rtdb, `submissions/${submissionId}`), {
+        grading: cleanGrading,
+        teacherReviewed: false,
+        teacherOverrideScore: null,
+      });
+      cloudSyncStatus = 'connected';
+      return;
+    } catch (err) {
+      console.warn('RTDB updateSubmissionGrading fallback to local:', err);
+      updateStatusFromError(err);
+    }
+  }
+  const list = readLocalSubmissions();
+  const updated = list.map((s) =>
+    s.id === submissionId
+      ? {
+          ...s,
+          grading: cleanGrading,
+          teacherReviewed: false,
+          teacherOverrideScore: undefined,
+        }
+      : s
+  );
+  localStorage.setItem(SUBMISSIONS_KEY, JSON.stringify(updated));
+}
+
+export async function deleteSubmission(submissionId: string): Promise<void> {
+  if (rtdb) {
+    try {
+      await remove(ref(rtdb, `submissions/${submissionId}`));
+      cloudSyncStatus = 'connected';
+    } catch (err) {
+      console.warn('RTDB deleteSubmission fallback to local:', err);
+      updateStatusFromError(err);
+    }
+  }
+  const list = readLocalSubmissions().filter((s) => s.id !== submissionId);
+  localStorage.setItem(SUBMISSIONS_KEY, JSON.stringify(list));
+}
+

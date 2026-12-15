@@ -11,11 +11,13 @@ import {
   FlaskConical,
   Loader2,
   ExternalLink,
+  Sparkles,
 } from 'lucide-react';
 import { AppLang } from '../types';
 import {
   AIProvider,
   DEFAULT_MODELS,
+  MODEL_OPTIONS,
   getProviderLabel,
   getAIConfig,
   saveAIConfig,
@@ -36,6 +38,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ lang, onClose, onS
   const initial = getAIConfig();
   const [provider, setProvider] = useState<AIProvider>(initial.provider);
   const [model, setModel] = useState<string>(initial.model);
+  const [customModelMode, setCustomModelMode] = useState<boolean>(
+    () => !MODEL_OPTIONS[initial.provider].some((m) => m.id === initial.model)
+  );
   const [apiKey, setApiKey] = useState<string>(initial.apiKey);
   const [showKey, setShowKey] = useState(false);
   const [testing, setTesting] = useState(false);
@@ -47,6 +52,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ lang, onClose, onS
   const handleProviderChange = (nextProvider: AIProvider) => {
     setProvider(nextProvider);
     setModel(DEFAULT_MODELS[nextProvider][0]);
+    setCustomModelMode(false);
     setTestResult(null);
   };
 
@@ -57,6 +63,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ lang, onClose, onS
       const res = await testAIConnection({ provider, apiKey, model }, lang);
       if (res.ok && res.usedModel && res.usedModel !== model) {
         setModel(res.usedModel);
+        setCustomModelMode(!MODEL_OPTIONS[provider].some((m) => m.id === res.usedModel));
       }
       setTestResult({ ok: res.ok, message: res.message });
     } finally {
@@ -66,7 +73,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ lang, onClose, onS
 
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
-    saveAIConfig({ provider, apiKey, model });
+    saveAIConfig({
+      provider,
+      apiKey,
+      model: model.trim() || DEFAULT_MODELS[provider][0],
+    });
     onSaved?.();
     setSaved(true);
     setTimeout(() => {
@@ -80,7 +91,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ lang, onClose, onS
       <div className="bg-white rounded-2xl max-w-xl w-full p-5 sm:p-6 shadow-xl space-y-5 max-h-[90vh] overflow-y-auto">
         <div className="flex items-center justify-between">
           <h3 className="font-bold text-lg text-slate-900">
-            {isEn ? 'Database & AI Engine Settings' : '平台連線與 AI 批改引擎設定'}
+            {isEn ? 'Database & High-Precision AI Settings' : '平台連線與高精度 AI 批改引擎設定'}
           </h3>
           <button
             type="button"
@@ -89,6 +100,21 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ lang, onClose, onS
           >
             <X className="w-5 h-5" />
           </button>
+        </div>
+
+        {/* Two-Stage Anti-Hallucination Banner */}
+        <div className="rounded-xl border border-indigo-200 bg-indigo-50/80 p-3.5 text-xs text-indigo-950 space-y-1.5 leading-relaxed">
+          <div className="font-bold flex items-center gap-1.5 text-indigo-900">
+            <Sparkles className="w-4 h-4 text-indigo-600 shrink-0" />
+            {isEn
+              ? 'Two-Stage Anti-Hallucination Pipeline (Accuracy-First, ~15–45s)'
+              : '兩階段防幻覺批改流程（準確度優先，約需 15–45 秒）'}
+          </div>
+          <p>
+            {isEn
+              ? 'Stage 1 runs blind 2048px handwriting OCR without seeing model answers (marking blank/missing parts strictly as blank). Stage 2 applies deep reasoning against the Marking Scheme and verifies arithmetic. Students do NOT need API keys on their phones — you can batch-mark all uploaded photos right from the Teacher Dashboard!'
+              : '步驟 1 在完全隱藏標準答案下進行 2048px 盲測逐字抄寫（無作答強制標記為空白）；步驟 2 再啟動深度推理核對評分準則與自動驗算總分。學生手機毋須輸入金鑰亦可直接拍照交功課，老師只需在自己電腦／iPad 填妥金鑰，即可於「老師後台」一鍵批量批改全班相片！'}
+          </p>
         </div>
 
         {/* Firebase Realtime Database Status */}
@@ -173,8 +199,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ lang, onClose, onS
             <label className="block text-sm font-bold text-slate-800 mb-2 flex items-center gap-1.5">
               <KeyRound className="w-4 h-4 text-indigo-600" />
               {isEn
-                ? '1. Select AI Grading Engine (First option recommended in HK)'
-                : '1. 選擇 AI 批改引擎（香港地區推薦選首項）'}
+                ? '1. Select AI Grading Engine (HK Direct Options First)'
+                : '1. 選擇 AI 批改引擎（首兩項均支援香港免 VPN 直連）'}
             </label>
             <div className="grid gap-2">
               {PROVIDERS.map((p) => (
@@ -201,7 +227,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ lang, onClose, onS
               (isEn ? (
                 <>
                   <div className="font-bold text-indigo-950">
-                    How to get a free Google Cloud Express Mode Key (HK Direct, No Credit Card):
+                    Free Frontier Tier: Google Cloud Express Mode (HK Direct, No Credit Card, 90 Days)
                   </div>
                   <ol className="list-decimal pl-4 space-y-1">
                     <li>
@@ -214,20 +240,23 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ lang, onClose, onS
                       >
                         console.cloud.google.com/vertex-ai
                         <ExternalLink className="w-3 h-3" />
-                      </a>{' '}
-                      (no billing card needed, 90-day free trial, works directly in Hong Kong).
+                      </a>
+                      .
                     </li>
                     <li>
-                      Confirm <strong>Express Mode</strong> appears at the top-left, then click{' '}
+                      Confirm <strong>Express Mode</strong> appears at top-left, then click{' '}
                       <strong>API Keys</strong> → <strong>Create API Key</strong>.
                     </li>
-                    <li>Paste the key below, click "Test Connection", then click "Save Settings".</li>
+                    <li>
+                      Select <code>gemini-3.1-pro-preview</code> (recommended stable Pro) or{' '}
+                      <code>gemini-4-carbon</code> / <code>gemini-4-neon</code> below, test, and save.
+                    </li>
                   </ol>
                 </>
               ) : (
                 <>
                   <div className="font-bold text-indigo-950">
-                    點樣免費拎 Google Cloud Express Mode Key（香港免 VPN、免信用卡）：
+                    免費高階方案：Google Cloud Express Mode（香港免 VPN、免信用卡免費 90 日）
                   </div>
                   <ol className="list-decimal pl-4 space-y-1">
                     <li>
@@ -240,14 +269,17 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ lang, onClose, onS
                       >
                         console.cloud.google.com/vertex-ai
                         <ExternalLink className="w-3 h-3" />
-                      </a>{' '}
-                      （免信用卡、免費 90 日、香港直連免 VPN）。
+                      </a>
+                      。
                     </li>
                     <li>
                       確認畫面左上角顯示 <strong>Express Mode</strong>，點選左邊選單{' '}
                       <strong>API Keys</strong> → <strong>Create API Key</strong>。
                     </li>
-                    <li>複製金鑰貼入下方，按「測試連線」確認通過後按「儲存設定」。</li>
+                    <li>
+                      下方可選官方免費高階模型 <code>gemini-3.1-pro-preview</code>（推薦）或旗艦{' '}
+                      <code>gemini-4-carbon</code>／<code>gemini-4-neon</code>，按「測試連線」確認後儲存。
+                    </li>
                   </ol>
                 </>
               ))}
@@ -256,7 +288,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ lang, onClose, onS
               (isEn ? (
                 <>
                   <div className="font-bold text-indigo-950">
-                    How to use OpenRouter (HK Direct Backup):
+                    Strongest Handwriting OCR: OpenRouter (HK Direct, Optional US$5 Cap)
                   </div>
                   <ol className="list-decimal pl-4 space-y-1">
                     <li>
@@ -270,11 +302,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ lang, onClose, onS
                         openrouter.ai/keys
                         <ExternalLink className="w-3 h-3" />
                       </a>{' '}
-                      and click <strong>Create Key</strong> (works directly in Hong Kong).
+                      and click <strong>Create Key</strong> (can set a strict credit limit such as US$5).
                     </li>
                     <li>
-                      Supports free vision models or pay-as-you-go{' '}
-                      <code>google/gemini-2.5-flash</code> (under HK$0.01 per submission).
+                      Unlocks <code>anthropic/claude-opus-5.5</code> (#1 measured scanned OCR accuracy at ~HK$0.15/paper, ~HK$4.5 for a 30-student class), <code>google/gemini-4-carbon</code>, and <code>anthropic/claude-sonnet-5.5</code> (~HK$0.07/paper).
                     </li>
                     <li>Paste your <code>sk-or-v1-...</code> key, test connection, and save.</li>
                   </ol>
@@ -282,7 +313,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ lang, onClose, onS
               ) : (
                 <>
                   <div className="font-bold text-indigo-950">
-                    點樣用 OpenRouter（香港免 VPN 備用，如個人 Gmail 曾開通 Google Cloud 適用）：
+                    最強手寫辨識方案：OpenRouter（香港直連・可設 US$5 消費上限）
                   </div>
                   <ol className="list-decimal pl-4 space-y-1">
                     <li>
@@ -296,10 +327,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ lang, onClose, onS
                         openrouter.ai/keys
                         <ExternalLink className="w-3 h-3" />
                       </a>{' '}
-                      登入並按 <strong>Create Key</strong>（香港直連免 VPN）。
+                      登入並按 <strong>Create Key</strong>（可自設例如 US$5 上限防止超支）。
                     </li>
                     <li>
-                      支援免費視覺模型或以極低成本使用 <code>google/gemini-2.5-flash</code>（每份功課少於 HK$0.01）。
+                      可選全球實測手寫 OCR 第一名的 <code>anthropic/claude-opus-5.5</code>（約 HK$0.15/份，全班 30 份僅約 HK$4–5）、<code>google/gemini-4-carbon</code> 或性價比極高的 <code>anthropic/claude-sonnet-5.5</code>（約 HK$0.07/份）。
                     </li>
                     <li>貼入 <code>sk-or-v1-...</code> 金鑰，按「測試連線」後儲存。</li>
                   </ol>
@@ -314,7 +345,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ lang, onClose, onS
                   </div>
                   <ol className="list-decimal pl-4 space-y-1">
                     <li>
-                      Create a free key at{' '}
+                      Create a key at{' '}
                       <a
                         href="https://aistudio.google.com/apikey"
                         target="_blank"
@@ -345,40 +376,84 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ lang, onClose, onS
                         aistudio.google.com/apikey
                         <ExternalLink className="w-3 h-3" />
                       </a>{' '}
-                      建立免費金鑰（注意：香港 IP 直連會被封鎖，須於支援地區／VPN 下使用）。
+                      建立金鑰（注意：香港 IP 直連會被封鎖，須於支援地區／VPN 下使用）。
                     </li>
                   </ol>
                 </>
               ))}
           </div>
 
-          {/* Model selector */}
-          <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">
-              {isEn ? '2. Select Model' : '2. 選擇模型'}
-            </label>
-            <select
-              value={model}
-              onChange={(e) => {
-                setModel(e.target.value);
-                setTestResult(null);
-              }}
-              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-mono"
-            >
-              {Array.from(new Set([model, ...DEFAULT_MODELS[provider]])).map((m) => (
-                <option key={m} value={m}>
-                  {m}
-                </option>
-              ))}
-            </select>
+          {/* Model selector + Custom Model ID Option */}
+          <div className="space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <label className="block text-xs font-bold text-slate-700">
+                {isEn ? '2. Select Vision Reasoning Model' : '2. 選擇視覺推理模型'}
+              </label>
+              <button
+                type="button"
+                onClick={() => {
+                  const next = !customModelMode;
+                  setCustomModelMode(next);
+                  if (!next && !MODEL_OPTIONS[provider].some((m) => m.id === model)) {
+                    setModel(DEFAULT_MODELS[provider][0]);
+                  }
+                  setTestResult(null);
+                }}
+                className="text-[11px] font-semibold text-indigo-700 hover:underline"
+              >
+                {customModelMode
+                  ? isEn
+                    ? 'Switch to Recommended List'
+                    : '返回推薦模型清單'
+                  : isEn
+                  ? 'Custom Model ID (Optional)'
+                  : '自訂模型 ID（選填）'}
+              </button>
+            </div>
+
+            {customModelMode ? (
+              <input
+                type="text"
+                value={model}
+                onChange={(e) => {
+                  setModel(e.target.value);
+                  setTestResult(null);
+                }}
+                placeholder={
+                  provider === 'openrouter'
+                    ? 'e.g. anthropic/claude-opus-5.5'
+                    : 'e.g. gemini-3.1-pro-preview'
+                }
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-mono"
+              />
+            ) : (
+              <select
+                value={
+                  MODEL_OPTIONS[provider].some((m) => m.id === model)
+                    ? model
+                    : DEFAULT_MODELS[provider][0]
+                }
+                onChange={(e) => {
+                  setModel(e.target.value);
+                  setTestResult(null);
+                }}
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm"
+              >
+                {MODEL_OPTIONS[provider].map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {isEn ? m.labelEn : m.labelZh} — [{m.id}]
+                  </option>
+                ))}
+              </select>
+            )}
           </div>
 
           {/* API Key Input with Eye Toggle + Test Button */}
           <div>
             <label className="block text-xs font-bold text-slate-700 mb-1">
               {isEn
-                ? '3. Enter API Key (leave blank to use Demo AI Simulator)'
-                : '3. 輸入 API Key（留空則使用內置模擬 AI 示範）'}
+                ? '3. Enter API Key (Leave blank to upload photos for teacher-side AI marking)'
+                : '3. 輸入 API Key（留空則學生僅可上傳相片，由老師後台批改）'}
             </label>
             <div className="flex gap-2">
               <div className="relative flex-1">
@@ -449,11 +524,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ lang, onClose, onS
             <span>
               {isEn ? (
                 <>
-                  This key is stored only in this device&apos;s browser for testing. Before opening to an entire class publicly, protect the API key server-side via the included Firebase Cloud Function (<code>/api/grade</code>).
+                  Your API key is stored only in this browser. Students never need your key to upload photos — you can keep your key on your own computer/iPad and click Batch AI Mark in the Teacher Dashboard.
                 </>
               ) : (
                 <>
-                  此金鑰僅儲存在目前這部裝置的瀏覽器內作測試之用。正式公開給全班學生使用時，可透過專案內的 Firebase Cloud Function（<code>/api/grade</code>）在伺服器端保護 API Key。
+                  此金鑰只儲存於目前裝置的瀏覽器內。學生手機上載功課毋須輸入老師的金鑰，老師只需在自己電腦或 iPad 儲存金鑰，即可於「老師後台」一鍵批量批改，安全又省心。
                 </>
               )}
             </span>

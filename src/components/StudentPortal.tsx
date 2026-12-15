@@ -12,13 +12,18 @@ import {
   RotateCcw,
   Loader2,
   FileText,
-  Info,
   Shuffle,
   ShieldCheck,
+  Settings,
+  CloudUpload,
 } from 'lucide-react';
 import { AppLang, Assignment, Submission } from '../types';
 import { compressHomeworkImage, CompressedImage } from '../utils/imageUtils';
-import { gradeHomeworkWithAI } from '../services/aiGrader';
+import {
+  AIConfig,
+  PENDING_REVIEW_GRADER,
+  gradeHomeworkWithAI,
+} from '../services/aiGrader';
 import {
   saveSubmission,
   uploadHomeworkImages,
@@ -35,6 +40,8 @@ interface StudentPortalProps {
   lang: AppLang;
   assignments: Assignment[];
   initialCode?: string;
+  aiConfig: AIConfig;
+  onOpenSettings: () => void;
   onSubmissionCreated: (submission: Submission) => void;
 }
 
@@ -48,6 +55,8 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
   lang,
   assignments,
   initialCode = '',
+  aiConfig,
+  onOpenSettings,
   onSubmissionCreated,
 }) => {
   const [codeInput, setCodeInput] = useState(initialCode);
@@ -57,6 +66,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
   const [photos, setPhotos] = useState<CompressedImage[]>([]);
   const [isCompressing, setIsCompressing] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [gradingProgress, setGradingProgress] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
   const [resultSubmission, setResultSubmission] = useState<Submission | null>(null);
 
@@ -65,6 +75,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
   const hasAutoSelectedRef = useRef(Boolean(initialCode.trim()));
 
   const isEn = lang === 'en';
+  const hasAiKey = Boolean(aiConfig.apiKey.trim());
 
   // Auto-select the newest active assignment (BAFS-AC-01) when opening without ?code=
   useEffect(() => {
@@ -105,7 +116,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
           );
           break;
         }
-        const img = await compressHomeworkImage(file, 1100, 0.72, isEn);
+        const img = await compressHomeworkImage(file, 1280, 0.78, isEn);
         compressed.push(img);
       }
       setPhotos((prev) => [...prev, ...compressed]);
@@ -155,9 +166,21 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
     }
 
     setIsSubmitting(true);
+    setGradingProgress(
+      hasAiKey
+        ? isEn
+          ? 'Step 1/2: High-resolution blind handwriting transcription...'
+          : '步驟 1/2：正在以高解像度盲測辨識手寫內容...'
+        : isEn
+        ? 'Uploading homework photo safely to Firebase...'
+        : '正在安全上傳功課相片至 Firebase 雲端...'
+    );
+
     try {
       const submissionId = `sub-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-      const grading = await gradeHomeworkWithAI(selectedAssignment, photos, lang);
+      const grading = await gradeHomeworkWithAI(selectedAssignment, photos, lang, (stage) => {
+        setGradingProgress(stage);
+      });
       const storedUrls = await uploadHomeworkImages(
         selectedAssignment.code,
         submissionId,
@@ -189,6 +212,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
       );
     } finally {
       setIsSubmitting(false);
+      setGradingProgress('');
     }
   };
 
@@ -196,10 +220,85 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
     setResultSubmission(null);
     setPhotos([]);
     setErrorMsg('');
+    setGradingProgress('');
   };
 
   if (resultSubmission) {
     const { grading } = resultSubmission;
+    const syncStatus = getCloudSyncStatus();
+
+    // Clean Pending-Review screen when device had no API Key (never fake scores!)
+    if (grading.gradedBy === PENDING_REVIEW_GRADER) {
+      return (
+        <div className="max-w-2xl mx-auto space-y-4 pb-10">
+          {syncStatus === 'permission_denied' && (
+            <div className="rounded-xl border border-slate-200 bg-slate-100 p-3 text-xs text-slate-700">
+              {isEn
+                ? 'Note: Firebase is currently locked, so this photo was saved locally only.'
+                : '提示：Firebase 資料庫目前為鎖定模式，記錄僅暫存於本機。'}
+            </div>
+          )}
+
+          <div className="rounded-2xl border border-indigo-200 bg-indigo-50/70 p-6 shadow-sm space-y-4">
+            <div className="flex items-start gap-3">
+              <div className="w-11 h-11 rounded-2xl bg-indigo-600 text-white flex items-center justify-center shrink-0">
+                <CloudUpload className="w-6 h-6" />
+              </div>
+              <div className="space-y-1">
+                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-indigo-100 text-indigo-800">
+                  {isEn ? 'Uploaded • Pending Teacher AI Marking' : '已安全上傳 • 待老師後台 AI 批改'}
+                </span>
+                <h2 className="text-xl font-bold text-slate-900">
+                  {isEn ? 'Homework Photo Uploaded!' : '功課相片已成功上傳！'}
+                </h2>
+                <p className="text-sm text-slate-700">
+                  {resultSubmission.studentClass}{' '}
+                  {formatStudentAlias(resultSubmission.studentName, lang)} ｜{' '}
+                  {selectedAssignment ? getAssignmentTitle(selectedAssignment, lang) : ''}
+                </p>
+              </div>
+            </div>
+
+            <div className="bg-white rounded-xl border border-indigo-100 p-4 text-sm text-slate-700 leading-relaxed">
+              {grading.overallFeedback}
+            </div>
+
+            {resultSubmission.images.length > 0 && (
+              <div className="grid grid-cols-3 gap-2.5">
+                {resultSubmission.images.map((src, idx) => (
+                  <img
+                    key={idx}
+                    src={src}
+                    alt={isEn ? `Uploaded page ${idx + 1}` : `已上傳第 ${idx + 1} 頁`}
+                    className="rounded-xl border border-slate-200 aspect-[3/4] object-cover bg-white"
+                  />
+                ))}
+              </div>
+            )}
+
+            <div className="flex flex-col sm:flex-row gap-2.5 pt-1">
+              <button
+                type="button"
+                onClick={onOpenSettings}
+                className="flex-1 py-2.5 px-4 rounded-xl border border-indigo-300 bg-white hover:bg-indigo-50 text-indigo-800 text-sm font-semibold flex items-center justify-center gap-1.5 transition"
+              >
+                <Settings className="w-4 h-4" />
+                {isEn ? 'Connect AI Engine (For Instant Marking)' : '設定高精度 AI 引擎（老師測試用）'}
+              </button>
+              <button
+                type="button"
+                onClick={resetForNext}
+                className="flex-1 py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold flex items-center justify-center gap-2 shadow-sm transition"
+              >
+                <RotateCcw className="w-4 h-4" />
+                {isEn ? 'Submit Another Homework' : '提交另一份功課'}
+              </button>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
     const pct = grading.maxScore > 0 ? Math.round((grading.totalScore / grading.maxScore) * 100) : 0;
     const badgeColor =
       pct >= 80
@@ -207,21 +306,9 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
         : pct >= 50
         ? 'bg-amber-50 border-amber-200 text-amber-800'
         : 'bg-rose-50 border-rose-200 text-rose-800';
-    const syncStatus = getCloudSyncStatus();
 
     return (
       <div className="max-w-2xl mx-auto space-y-4 pb-10">
-        {grading.gradedBy === 'demo-simulator' && (
-          <div className="rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs sm:text-sm text-amber-900 flex items-start gap-2.5">
-            <Info className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-            <div>
-              {isEn
-                ? 'Currently running in Demo AI Simulator mode (handwriting inside your photo is not read). To enable real handwriting recognition and instant marking, tap the Settings icon (top-right) and enter a free Google Cloud Express Mode key.'
-                : '目前為模擬 AI 示範模式（未讀取相片內手寫字跡）。如需真實辨識手寫並即時核對答案，請點右上角「⚙️ 設定」填入免費 Google Cloud Express Mode Key（香港免 VPN）。'}
-            </div>
-          </div>
-        )}
-
         {syncStatus === 'permission_denied' && (
           <div className="rounded-xl border border-slate-200 bg-slate-100 p-3 text-xs text-slate-700">
             {isEn
@@ -235,13 +322,9 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
             <div>
               <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider opacity-80">
                 <Sparkles className="w-3.5 h-3.5" />
-                {grading.gradedBy !== 'demo-simulator'
-                  ? isEn
-                    ? `AI Instant Marking Complete (${grading.gradedBy})`
-                    : `AI 即時批改完成（${grading.gradedBy}）`
-                  : isEn
-                  ? 'Demo AI Result (Simulator Mode)'
-                  : '模擬 AI 批改結果（示範模式）'}
+                {isEn
+                  ? `High-Precision AI Marking Complete (${grading.gradedBy})`
+                  : `高精度雙重防幻覺 AI 批改完成（${grading.gradedBy}）`}
               </span>
               <h2 className="text-xl font-bold mt-1">
                 {resultSubmission.studentClass}{' '}
@@ -296,6 +379,19 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
                 </div>
               )}
             </div>
+          )}
+
+          {grading.ocrTranscript && (
+            <details className="mt-3 bg-white/80 rounded-xl border border-slate-200 p-3 text-xs text-slate-700">
+              <summary className="cursor-pointer font-bold text-slate-800 select-none">
+                {isEn
+                  ? '🔍 View Stage 1 Raw Handwriting Transcript (Blind OCR)'
+                  : '🔍 查看 AI 步驟 1 盲測手寫辨識原文記錄'}
+              </summary>
+              <pre className="mt-2 whitespace-pre-wrap font-mono text-[11px] leading-relaxed text-slate-700">
+                {grading.ocrTranscript}
+              </pre>
+            </details>
           )}
         </div>
 
@@ -388,8 +484,8 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
           </h2>
           <p className="text-sm text-slate-500 mt-1">
             {isEn
-              ? 'Read the questions below, write your answers on paper, then take a photo on your phone or iPad for instant AI marking.'
-              : '先於下方細閱題目並在紙上作答，再用手機／iPad 拍照上傳，AI 會即時核對並指出錯處。'}
+              ? 'Read the questions below, write your answers on paper, then take a photo on your phone or iPad for AI marking.'
+              : '先於下方細閱題目並在紙上作答，再用手機／iPad 拍照上傳即可提交給 AI 核對。'}
           </p>
         </div>
 
@@ -642,8 +738,8 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
               <p className="text-xs text-indigo-600 mt-2 flex items-center gap-1.5">
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
                 {isEn
-                  ? 'Compressing photo for faster upload...'
-                  : '正在自動壓縮相片以加快上傳速度...'}
+                  ? 'Preparing dual-resolution photo (sharp AI OCR + fast cloud sync)...'
+                  : '正在處理高清相片（兼顧高解像度 AI 辨識與快速同步）...'}
               </p>
             )}
 
@@ -676,6 +772,37 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
             )}
           </div>
 
+          {/* Pre-Submit AI Engine Status Notice */}
+          {!hasAiKey ? (
+            <div className="rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-950 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 leading-relaxed">
+              <div className="flex items-start gap-2">
+                <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                <span>
+                  {isEn
+                    ? 'No AI API key is saved on this device. Your photo will be uploaded safely to Firebase (zero fake scores) for the teacher to mark with high-precision AI from the Teacher Dashboard.'
+                    : '此裝置尚未設定 AI 金鑰：提交後只會安全上傳相片至雲端（絕不亂派假分），交由老師於後台以高精度 AI 統一批改。'}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={onOpenSettings}
+                className="px-3 py-1.5 rounded-lg bg-white border border-amber-300 hover:bg-amber-100 text-amber-900 font-semibold inline-flex items-center gap-1 shrink-0 self-start sm:self-center"
+              >
+                <Settings className="w-3.5 h-3.5" />
+                {isEn ? 'AI Settings' : '設定 AI 引擎'}
+              </button>
+            </div>
+          ) : (
+            <div className="rounded-xl border border-indigo-200 bg-indigo-50/70 px-3.5 py-2.5 text-xs text-indigo-900 flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 font-semibold">
+                <Sparkles className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
+                {isEn
+                  ? `Two-Stage Anti-Hallucination AI Active: ${aiConfig.model} (~15–45s)`
+                  : `即時高精度雙重防幻覺批改：${aiConfig.model}（約需 15–45 秒，準確優先）`}
+              </span>
+            </div>
+          )}
+
           {errorMsg && (
             <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-sm">
               {errorMsg}
@@ -685,21 +812,26 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
           <button
             type="submit"
             disabled={isSubmitting || isCompressing}
-            className="w-full py-3.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:bg-indigo-300 text-white font-bold text-base flex items-center justify-center gap-2 shadow-sm transition"
+            className="w-full py-3.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:bg-indigo-300 text-white font-bold text-base flex items-center justify-center gap-2 shadow-sm transition px-4"
           >
             {isSubmitting ? (
               <>
-                <Loader2 className="w-5 h-5 animate-spin" />
+                <Loader2 className="w-5 h-5 animate-spin shrink-0" />
+                <span className="text-sm sm:text-base">{gradingProgress}</span>
+              </>
+            ) : hasAiKey ? (
+              <>
+                <Send className="w-5 h-5 shrink-0" />
                 {isEn
-                  ? 'AI is reading your handwriting and checking answers...'
-                  : 'AI 正在辨識手寫並核對答案...'}
+                  ? 'Submit Homework & Run High-Precision AI Marking'
+                  : '提交功課並啟動高精度 AI 批改'}
               </>
             ) : (
               <>
-                <Send className="w-5 h-5" />
+                <CloudUpload className="w-5 h-5 shrink-0" />
                 {isEn
-                  ? 'Submit Homework & Get Instant AI Feedback'
-                  : '提交功課並即時取得 AI 批改'}
+                  ? 'Upload Homework Photo (For Teacher AI Marking)'
+                  : '上傳功課相片（交由老師後台 AI 批改）'}
               </>
             )}
           </button>

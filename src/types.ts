@@ -48,6 +48,7 @@ export interface GradingResult {
   strengths: string[];
   weaknesses: string[];
   questions: QuestionFeedback[];
+  ocrTranscript?: string;
   gradedBy: string;
   gradedAt: string;
 }
