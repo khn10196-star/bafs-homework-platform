@@ -1,5 +1,6 @@
 import * as XLSX from 'xlsx';
-import { Assignment, ClassReportStats, Submission } from '../types';
+import { AppLang, Assignment, ClassReportStats, Submission } from '../types';
+import { formatStudentAlias, getAssignmentTitle } from './i18n';
 
 export function getEffectiveScore(sub: Submission): number {
   return typeof sub.teacherOverrideScore === 'number'
@@ -9,8 +10,10 @@ export function getEffectiveScore(sub: Submission): number {
 
 export function buildClassReportStats(
   assignment: Assignment,
-  allSubmissions: Submission[]
+  allSubmissions: Submission[],
+  lang: AppLang = 'zh'
 ): ClassReportStats {
+  const isEn = lang === 'en';
   const subs = allSubmissions.filter((s) => s.assignmentId === assignment.id);
   const submittedCount = subs.length;
   const missingCount = Math.max(0, assignment.totalStudents - submittedCount);
@@ -48,14 +51,14 @@ export function buildClassReportStats(
   const conceptMap = new Map<string, { errorCount: number; students: Set<string> }>();
 
   for (const sub of subs) {
-    const label = `${sub.studentClass} ${sub.studentName}`;
+    const label = `${sub.studentClass} ${formatStudentAlias(sub.studentName, lang)}`;
     for (const q of sub.grading.questions) {
       const entry = qMap.get(q.questionNo) || {
         attempts: 0,
         totalScore: 0,
         maxScore: q.maxScore,
         mistakes: [],
-        conceptTag: q.bafsConceptTag || '一般概念',
+        conceptTag: q.bafsConceptTag || (isEn ? 'General Concept' : '一般概念'),
       };
       entry.attempts += 1;
       entry.totalScore += q.score;
@@ -80,7 +83,11 @@ export function buildClassReportStats(
       avgScore: avg,
       maxScore: v.maxScore,
       accuracyPercent: acc,
-      commonMistake: v.mistakes[0] || '全班答對率良好，暫無明顯共同錯處。',
+      commonMistake:
+        v.mistakes[0] ||
+        (isEn
+          ? 'Class accuracy is strong with no major common mistake.'
+          : '全班答對率良好，暫無明顯共同錯處。'),
       conceptTag: v.conceptTag,
     };
   });
@@ -114,30 +121,62 @@ export function buildClassReportStats(
   };
 }
 
-export function exportClassReportToExcel(stats: ClassReportStats, submissions: Submission[]): void {
+export function exportClassReportToExcel(
+  stats: ClassReportStats,
+  submissions: Submission[],
+  lang: AppLang = 'zh'
+): void {
+  const isEn = lang === 'en';
   const wb = XLSX.utils.book_new();
+  const title = getAssignmentTitle(stats.assignment, lang);
 
   // Sheet 1: Summary
-  const summaryRows = [
-    ['BAFS 全班功課表現報告'],
-    ['功課名稱', stats.assignment.title],
-    ['功課碼', stats.assignment.code],
-    ['班別', stats.assignment.targetClass],
-    ['滿分', stats.assignment.totalMarks],
-    ['已交人數 / 總人數', `${stats.submittedCount} / ${stats.assignment.totalStudents} (${stats.submissionRate}%)`],
-    ['全班平均分', `${stats.averageScore} (${stats.averagePercent}%)`],
-    ['最高分 / 最低分', `${stats.highestScore} / ${stats.lowestScore}`],
-    ['及格率 (>=50%)', `${stats.passRate}% (${stats.passCount}人)`],
-    [],
-    ['主要失分概念', '出錯人次', '需跟進學生'],
-    ...stats.topWeakConcepts.map((c) => [
-      c.concept,
-      c.errorCount,
-      c.affectedStudents.join('、'),
-    ]),
-  ];
+  const summaryRows = isEn
+    ? [
+        ['BAFS Class Performance Report'],
+        ['Assignment Title', title],
+        ['Assignment Code', stats.assignment.code],
+        ['Target Class', stats.assignment.targetClass],
+        ['Total Marks', stats.assignment.totalMarks],
+        [
+          'Submitted / Total',
+          `${stats.submittedCount} / ${stats.assignment.totalStudents} (${stats.submissionRate}%)`,
+        ],
+        ['Class Average', `${stats.averageScore} (${stats.averagePercent}%)`],
+        ['Highest / Lowest', `${stats.highestScore} / ${stats.lowestScore}`],
+        ['Pass Rate (>=50%)', `${stats.passRate}% (${stats.passCount} students)`],
+        [],
+        ['Key Weak Concept', 'Error Count', 'Students Involved'],
+        ...stats.topWeakConcepts.map((c) => [
+          c.concept,
+          c.errorCount,
+          c.affectedStudents.join(', '),
+        ]),
+      ]
+    : [
+        ['BAFS 全班功課表現報告'],
+        ['功課名稱', title],
+        ['功課碼', stats.assignment.code],
+        ['班別', stats.assignment.targetClass],
+        ['滿分', stats.assignment.totalMarks],
+        [
+          '已交人數 / 總人數',
+          `${stats.submittedCount} / ${stats.assignment.totalStudents} (${stats.submissionRate}%)`,
+        ],
+        ['全班平均分', `${stats.averageScore} (${stats.averagePercent}%)`],
+        ['最高分 / 最低分', `${stats.highestScore} / ${stats.lowestScore}`],
+        ['及格率 (>=50%)', `${stats.passRate}% (${stats.passCount}人)`],
+        [],
+        ['主要失分概念', '出錯人次', '需跟進學生'],
+        ...stats.topWeakConcepts.map((c) => [
+          c.concept,
+          c.errorCount,
+          c.affectedStudents.join('、'),
+        ]),
+      ];
+
   const wsSummary = XLSX.utils.aoa_to_sheet(summaryRows);
-  XLSX.utils.book_append_sheet(wb, wsSummary, '全班總覽');
+  XLSX.utils.book_append_sheet(wb, wsSummary, isEn ? 'Class Summary' : '全班總覽');
 
   // Sheet 2: Student Records
   const filteredSubs = submissions
@@ -149,25 +188,63 @@ export function exportClassReportToExcel(stats: ClassReportStats, submissions: S
     });
 
   const studentRows = [
-    ['班別', '學生代號', '最終分數', '滿分', 'AI原評分', '老師覆核', '提交時間', 'AI整體評語', '老師評語'],
+    isEn
+      ? [
+          'Class',
+          'Codename',
+          'Final Marks',
+          'Max Marks',
+          'AI Marks',
+          'Review Status',
+          'Submitted At',
+          'AI Overall Feedback',
+          'Teacher Comment',
+        ]
+      : [
+          '班別',
+          '學生代號',
+          '最終分數',
+          '滿分',
+          'AI原評分',
+          '老師覆核',
+          '提交時間',
+          'AI整體評語',
+          '老師評語',
+        ],
     ...filteredSubs.map((s) => [
       s.studentClass,
-      s.studentName,
+      formatStudentAlias(s.studentName, lang),
       getEffectiveScore(s),
       s.grading.maxScore,
       s.grading.totalScore,
-      s.teacherReviewed ? '已覆核' : '待覆核',
-      new Date(s.submittedAt).toLocaleString('zh-HK'),
+      s.teacherReviewed
+        ? isEn
+          ? 'Reviewed'
+          : '已覆核'
+        : isEn
+        ? 'Pending'
+        : '待覆核',
+      new Date(s.submittedAt).toLocaleString(isEn ? 'en-HK' : 'zh-HK'),
       s.grading.overallFeedback,
       s.teacherComment || '',
     ]),
   ];
   const wsStudents = XLSX.utils.aoa_to_sheet(studentRows);
-  XLSX.utils.book_append_sheet(wb, wsStudents, '學生批改記錄');
+  XLSX.utils.book_append_sheet(wb, wsStudents, isEn ? 'Student Records' : '學生批改記錄');
 
   // Sheet 3: Per-question analysis
   const qRows = [
-    ['題號', 'BAFS 概念標籤', '作答人數', '平均分', '滿分', '得分率(%)', '常見錯處摘要'],
+    isEn
+      ? [
+          'Item / Question',
+          'BAFS Concept Tag',
+          'Attempts',
+          'Average Marks',
+          'Max Marks',
+          'Accuracy (%)',
+          'Common Mistake Summary',
+        ]
+      : ['題號', 'BAFS 概念標籤', '作答人數', '平均分', '滿分', '得分率(%)', '常見錯處摘要'],
     ...stats.questionStats.map((q) => [
       q.questionNo,
       q.conceptTag,
@@ -179,8 +256,8 @@ export function exportClassReportToExcel(stats: ClassReportStats, submissions: S
     ]),
   ];
   const wsQuestions = XLSX.utils.aoa_to_sheet(qRows);
-  XLSX.utils.book_append_sheet(wb, wsQuestions, '逐題分析');
+  XLSX.utils.book_append_sheet(wb, wsQuestions, isEn ? 'Question Analysis' : '逐題分析');
 
   const safeCode = stats.assignment.code.replace(/[^A-Za-z0-9_-]/g, '_');
-  XLSX.writeFile(wb, `${safeCode}_全班表現報告.xlsx`);
+  XLSX.writeFile(wb, isEn ? `${safeCode}_Class_Report.xlsx` : `${safeCode}_全班表現報告.xlsx`);
 }

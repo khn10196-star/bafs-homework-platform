@@ -7,20 +7,23 @@ export interface CompressedImage {
 
 /**
  * Compresses mobile/iPad camera photos on-device using Canvas so multi-page
- * handwritten BAFS worksheets upload fast and fit comfortably inside Firestore
- * (Spark free tier, no paid Storage required) while keeping handwriting crisp.
+ * handwritten BAFS worksheets upload fast and fit comfortably inside RTDB
+ * (Spark free tier) while keeping handwriting crisp.
  */
 export async function compressHomeworkImage(
   file: File,
   maxDimension = 1100,
-  quality = 0.72
+  quality = 0.72,
+  isEn = false
 ): Promise<CompressedImage> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
-    reader.onerror = () => reject(new Error('無法讀取相片檔案'));
+    reader.onerror = () =>
+      reject(new Error(isEn ? 'Unable to read image file' : '無法讀取相片檔案'));
     reader.onload = () => {
       const img = new Image();
-      img.onerror = () => reject(new Error('相片格式不受支援'));
+      img.onerror = () =>
+        reject(new Error(isEn ? 'Unsupported image format' : '相片格式不受支援'));
       img.onload = () => {
         let { width, height } = img;
         if (width > maxDimension || height > maxDimension) {
@@ -38,7 +41,13 @@ export async function compressHomeworkImage(
         canvas.height = height;
         const ctx = canvas.getContext('2d');
         if (!ctx) {
-          reject(new Error('瀏覽器不支援圖像壓縮'));
+          reject(
+            new Error(
+              isEn
+                ? 'Browser does not support image compression'
+                : '瀏覽器不支援圖像壓縮'
+            )
+          );
           return;
         }
         ctx.fillStyle = '#ffffff';

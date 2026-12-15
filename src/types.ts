@@ -1,3 +1,5 @@
+export type AppLang = 'zh' | 'en';
+
 export type SubjectCategory = 'accounting' | 'management' | 'mixed';
 
 export interface AssignmentQuestion {
