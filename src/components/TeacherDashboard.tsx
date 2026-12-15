@@ -263,12 +263,18 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
         }
 
         if (idx < total - 1) {
+          const isFreeTier =
+            aiConfig.provider === 'vertex_express' || aiConfig.model.endsWith(':free');
+          const cooldownMs = isFreeTier ? 8000 : 2000;
+          const waitSec = cooldownMs / 1000;
           setBatchProgressText(
             isEn
-              ? `Cooling down 2.5s before next paper (${idx + 1}/${total} done)...`
-              : `已完成 ${idx + 1}/${total} 份，稍待 2.5 秒防止限流後繼續...`
+              ? `Cooling down ${waitSec}s to avoid rate limits before next paper (${
+                  idx + 1
+                }/${total} done)...`
+              : `已完成 ${idx + 1}/${total} 份，稍待 ${waitSec} 秒避開免費限流後繼續...`
           );
-          await sleep(2500);
+          await sleep(cooldownMs);
         }
       }
 

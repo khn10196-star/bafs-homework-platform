@@ -16,6 +16,7 @@ import {
 import { AppLang } from '../types';
 import {
   AIProvider,
+  GradingMode,
   DEFAULT_MODELS,
   MODEL_OPTIONS,
   getProviderLabel,
@@ -38,6 +39,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ lang, onClose, onS
   const initial = getAIConfig();
   const [provider, setProvider] = useState<AIProvider>(initial.provider);
   const [model, setModel] = useState<string>(initial.model);
+  const [gradingMode, setGradingMode] = useState<GradingMode>(initial.gradingMode || 'two_stage');
   const [customModelMode, setCustomModelMode] = useState<boolean>(
     () => !MODEL_OPTIONS[initial.provider].some((m) => m.id === initial.model)
   );
@@ -60,7 +62,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ lang, onClose, onS
     setTesting(true);
     setTestResult(null);
     try {
-      const res = await testAIConnection({ provider, apiKey, model }, lang);
+      const res = await testAIConnection({ provider, apiKey, model, gradingMode }, lang);
       if (res.ok && res.usedModel && res.usedModel !== model) {
         setModel(res.usedModel);
         setCustomModelMode(!MODEL_OPTIONS[provider].some((m) => m.id === res.usedModel));
@@ -77,6 +79,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ lang, onClose, onS
       provider,
       apiKey,
       model: model.trim() || DEFAULT_MODELS[provider][0],
+      gradingMode,
     });
     onSaved?.();
     setSaved(true);
@@ -252,6 +255,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ lang, onClose, onS
                       <code>gemini-4-carbon</code> / <code>gemini-4-neon</code> below, test, and save.
                     </li>
                   </ol>
+                  <p className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5 mt-1.5">
+                    Tip on <code>429</code> limits: Free Express Mode shares capacity during peak hours. Try selecting <code>gemini-2.5-flash</code> (Fixed 10 RPM) + Quota-Saver mode, or switch to OpenRouter (50 free/day vision models or US$5 credit for zero-429 flagship OCR).
+                  </p>
                 </>
               ) : (
                 <>
@@ -281,6 +287,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ lang, onClose, onS
                       <code>gemini-4-carbon</code>／<code>gemini-4-neon</code>，按「測試連線」確認後儲存。
                     </li>
                   </ol>
+                  <p className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5 mt-1.5">
+                    如遇 <code>429</code> 限流提示：Express Mode 免費額度於繁忙時段較易飽和，可先改選固定 10 次/分鐘的 <code>gemini-2.5-flash</code> 並開啟「省額度嚴謹單步」，或轉用 OpenRouter（可先用每日 50 次免費視覺模型，或增值 US$5 徹底告別 429）。
+                  </p>
                 </>
               ))}
 
@@ -446,6 +455,53 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ lang, onClose, onS
                 ))}
               </select>
             )}
+          </div>
+
+          {/* Grading Mode Selector */}
+          <div>
+            <label className="block text-xs font-bold text-slate-700 mb-1.5">
+              {isEn ? '2b. Grading Mode (Accuracy vs Rate-Limit Quota)' : '2b. 批改模式（準確度 vs 限流額度平衡）'}
+            </label>
+            <div className="grid sm:grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setGradingMode('two_stage');
+                  setTestResult(null);
+                }}
+                className={`text-left px-3 py-2 rounded-xl border text-xs transition ${
+                  gradingMode === 'two_stage'
+                    ? 'bg-indigo-50 border-indigo-500 text-indigo-950 ring-1 ring-indigo-500 font-semibold'
+                    : 'bg-white border-slate-200 text-slate-700 hover:border-indigo-300'
+                }`}
+              >
+                <div>
+                  {isEn ? 'Two-Stage Anti-Hallucination' : '極致兩階段防幻覺'}
+                </div>
+                <div className="text-[11px] font-normal opacity-80 mt-0.5">
+                  {isEn ? 'Most accurate • 2 API calls' : '最準・每份 2 次呼叫'}
+                </div>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setGradingMode('single_strict');
+                  setTestResult(null);
+                }}
+                className={`text-left px-3 py-2 rounded-xl border text-xs transition ${
+                  gradingMode === 'single_strict'
+                    ? 'bg-indigo-50 border-indigo-500 text-indigo-950 ring-1 ring-indigo-500 font-semibold'
+                    : 'bg-white border-slate-200 text-slate-700 hover:border-indigo-300'
+                }`}
+              >
+                <div>
+                  {isEn ? 'Quota-Saver Strict Single-Pass' : '省額度嚴謹單步'}
+                </div>
+                <div className="text-[11px] font-normal opacity-80 mt-0.5">
+                  {isEn ? 'Half 429 risk • 1 API call' : '減半 429・每份 1 次呼叫'}
+                </div>
+              </button>
+            </div>
           </div>
 
           {/* API Key Input with Eye Toggle + Test Button */}

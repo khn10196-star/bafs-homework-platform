@@ -2,11 +2,13 @@ import { AppLang, Assignment, GradingResult, QuestionFeedback } from '../types';
 import { CompressedImage } from '../utils/imageUtils';
 
 export type AIProvider = 'vertex_express' | 'openrouter' | 'ai_studio';
+export type GradingMode = 'two_stage' | 'single_strict';
 
 export interface AIConfig {
   provider: AIProvider;
   apiKey: string;
   model: string;
+  gradingMode?: GradingMode;
 }
 
 export interface AIModelOption {
@@ -44,6 +46,16 @@ export const MODEL_OPTIONS: Record<AIProvider, AIModelOption[]> = {
       labelZh: 'Gemini 3 Flash（快速輕量）',
       labelEn: 'Gemini 3 Flash (Fast & Light)',
     },
+    {
+      id: 'gemini-2.5-flash',
+      labelZh: 'Gemini 2.5 Flash（固定 10 次/分鐘・最穩不易 429）',
+      labelEn: 'Gemini 2.5 Flash (Fixed 10 RPM • Least Likely to 429)',
+    },
+    {
+      id: 'gemini-2.5-flash-lite',
+      labelZh: 'Gemini 2.5 Flash-Lite（固定 10 次/分鐘・最省額度）',
+      labelEn: 'Gemini 2.5 Flash-Lite (Fixed 10 RPM • Lowest Quota Use)',
+    },
   ],
   openrouter: [
     {
@@ -78,13 +90,18 @@ export const MODEL_OPTIONS: Record<AIProvider, AIModelOption[]> = {
     },
     {
       id: 'google/gemma-4-31b-it:free',
-      labelZh: 'Gemma 4 31B（免費體驗・精度不及旗艦）',
-      labelEn: 'Gemma 4 31B (Free Tier • Lower Accuracy)',
+      labelZh: 'Gemma 4 31B（免費體驗・每日 50 次）',
+      labelEn: 'Gemma 4 31B (Free Tier • 50 req/day)',
     },
     {
       id: 'nvidia/nemotron-3.5-super-vl:free',
       labelZh: 'Nemotron 3.5 Super VL（免費視覺備用）',
       labelEn: 'Nemotron 3.5 Super VL (Free Vision Backup)',
+    },
+    {
+      id: 'meta/muse-ember-1.1:free',
+      labelZh: 'Meta Muse Ember 1.1（免費視覺模型）',
+      labelEn: 'Meta Muse Ember 1.1 (Free Vision Model)',
     },
   ],
   ai_studio: [
@@ -123,7 +140,7 @@ export function getProviderLabel(provider: AIProvider, lang: AppLang): string {
       return 'Google Cloud Express Mode (HK Direct, Free 90 Days, No Card)';
     }
     if (provider === 'openrouter') {
-      return 'OpenRouter (HK Direct — Unlocks Claude Opus 5.5 & Gemini 4 Carbon)';
+      return 'OpenRouter (HK Direct — Unlocks Claude Opus 5.5 & Free Vision Models)';
     }
     return 'Google AI Studio (Non-HK IP Required)';
   }
@@ -131,7 +148,7 @@ export function getProviderLabel(provider: AIProvider, lang: AppLang): string {
     return 'Google Cloud Express Mode（香港免 VPN・免信用卡免費 90 日）';
   }
   if (provider === 'openrouter') {
-    return 'OpenRouter（香港免 VPN・可選最強 Claude Opus 5.5 / Gemini 4）';
+    return 'OpenRouter（香港免 VPN・可選最強 Claude Opus 5.5 及免費視覺模型）';
   }
   return 'Google AI Studio（需非香港 IP）';
 }
@@ -155,10 +172,13 @@ export function getAIConfig(): AIConfig {
         typeof parsed.model === 'string' && parsed.model.trim()
           ? parsed.model.trim()
           : DEFAULT_MODELS[provider][0];
+      const gradingMode: GradingMode =
+        parsed.gradingMode === 'single_strict' ? 'single_strict' : 'two_stage';
       return {
         provider,
         apiKey: typeof parsed.apiKey === 'string' ? parsed.apiKey.trim() : '',
         model,
+        gradingMode,
       };
     }
   } catch {
@@ -170,6 +190,7 @@ export function getAIConfig(): AIConfig {
     provider: 'vertex_express',
     apiKey: legacyKey,
     model: DEFAULT_MODELS.vertex_express[0],
+    gradingMode: 'two_stage',
   };
 }
 
@@ -179,6 +200,8 @@ export function saveAIConfig(config: AIConfig): void {
     : 'vertex_express';
   const trimmedKey = (config.apiKey || '').trim();
   const model = (config.model || '').trim() || DEFAULT_MODELS[provider][0];
+  const gradingMode: GradingMode =
+    config.gradingMode === 'single_strict' ? 'single_strict' : 'two_stage';
 
   localStorage.setItem(
     AI_CONFIG_STORAGE_V2,
@@ -186,6 +209,7 @@ export function saveAIConfig(config: AIConfig): void {
       provider,
       apiKey: trimmedKey,
       model,
+      gradingMode,
     })
   );
 
@@ -233,6 +257,33 @@ function parseJsonObjectSafe(rawText: string, lang: AppLang): Record<string, unk
         : 'AI 回傳格式並非有效 JSON，請重試一次。'
     );
   }
+}
+
+function extractErrorDetail(rawText: string): string {
+  try {
+    const obj = JSON.parse(rawText);
+    if (typeof obj?.error?.message === 'string' && obj.error.message.trim()) {
+      return obj.error.message.replace(/\s+/g, ' ').trim().slice(0, 180);
+    }
+    if (typeof obj?.message === 'string' && obj.message.trim()) {
+      return obj.message.replace(/\s+/g, ' ').trim().slice(0, 180);
+    }
+  } catch {
+    // Plain text fallback
+  }
+  return rawText.replace(/\s+/g, ' ').trim().slice(0, 180);
+}
+
+function computeRetryWaitSec(res: Response, attempt: number): number {
+  const delays = [12, 25, 45];
+  const retryAfter = res.headers.get('retry-after');
+  if (retryAfter) {
+    const parsed = Number(retryAfter);
+    if (Number.isFinite(parsed) && parsed > 0) {
+      return Math.max(5, Math.min(60, Math.ceil(parsed)));
+    }
+  }
+  return delays[Math.min(attempt, delays.length - 1)];
 }
 
 /**
@@ -337,14 +388,11 @@ function formatBlindOcrTranscript(rawText: string, lang: AppLang): string {
   return rawText.trim();
 }
 
-/**
- * STAGE 2: STRICT VERIFICATION & MARKING PROMPT
- */
-function buildBafsGradingPrompt(
-  assignment: Assignment,
-  lang: AppLang,
-  blindOcrTranscript: string
-): string {
+function buildAssignmentContextBlock(assignment: Assignment): {
+  categoryLabel: string;
+  questionsBlock: string;
+  accountingTAccountGuide: string;
+} {
   const categoryLabel =
     assignment.category === 'accounting'
       ? 'HKDSE BAFS 基本會計／複式記帳與 T 帳結平題目（同時支援中文或英文手寫作答）'
@@ -384,19 +432,34 @@ function buildBafsGradingPrompt(
 【問答題逐題核對規則】
 - 必須列出此功課所有要求的題號（例如 Q1、Q2、Q3），不得略過學生沒有作答的題目！任何沒有作答或留空的題目／小題一律必須列為 0 分及 status: "wrong"。`;
 
-  const outputLanguageInstruction =
-    lang === 'en'
-      ? `
+  return { categoryLabel, questionsBlock, accountingTAccountGuide };
+}
+
+function buildOutputLanguageInstruction(lang: AppLang): string {
+  return lang === 'en'
+    ? `
 【OUTPUT LANGUAGE REQUIREMENT (STRICT)】
 - The student may have handwritten their answers in EITHER English or Traditional Chinese — accept and mark both fairly according to the marking scheme above.
 - HOWEVER, write ALL JSON feedback values (overallFeedback, strengths, weaknesses, questionNo, studentAnswerRecognized, mistakeExplanation, correctAnswer, bafsConceptTag) strictly in clear British/Hong Kong English using EDB August 2025 HKDSE BAFS terminology (e.g. Cash at bank, Capital, Purchases, Sales, Trade receivables, Trade payables, Balance c/d, Balance b/d, Dr, Cr, sole proprietorship, general partnership, private limited company, public limited company, limited liability, cheque, marks, analyse).
 - Address the student simply as "student" or "you" (do not recognise or repeat any real name if accidentally written on paper).`
-      : `
+    : `
 【輸出語言要求（嚴格執行）】
 - 學生在紙上可能用繁體中文或英文手寫作答，請同樣按評分準則公平核對！
 - 所有 JSON 回傳文字（overallFeedback、strengths、weaknesses、questionNo、studentAnswerRecognized、mistakeExplanation、correctAnswer、bafsConceptTag）請一律以親切、清晰的香港繁體中文書面語撰寫，並採用香港教育局（EDB 2025）標準術語。
 - 評語中只須稱呼「同學」，即使相片中出現任何真實姓名亦毋須辨識或記錄於評語中。`;
+}
 
+/**
+ * STAGE 2: STRICT VERIFICATION & MARKING PROMPT
+ */
+function buildBafsGradingPrompt(
+  assignment: Assignment,
+  lang: AppLang,
+  blindOcrTranscript: string
+): string {
+  const { categoryLabel, questionsBlock, accountingTAccountGuide } =
+    buildAssignmentContextBlock(assignment);
+  const outputLanguageInstruction = buildOutputLanguageInstruction(lang);
   const notAttemptedText = lang === 'en' ? 'Not attempted (blank on paper)' : '未作答（紙上留空）';
 
   return `你是一位資深的香港中學文憑試（HKDSE）企業、會計與財務概論（BAFS）科閱卷主任。現在進行「步驟 2 嚴格核對與評分」。你面前同時有：
@@ -430,6 +493,60 @@ ${outputLanguageInstruction}
 請嚴格只回傳以下 JSON 結構（不要加入任何 Markdown 標記）：
 {
   "totalScore": 數字（必須嚴格等於下方所有 questions[].score 之和）,
+  "maxScore": ${assignment.totalMarks},
+  "overallFeedback": "${lang === 'en' ? '2-3 sentences of honest overall feedback (mention any unattempted questions clearly)' : '給學生的整體評語（2-3句，必須誠實反映已作答及未作答題目表現）'}",
+  "strengths": ["${lang === 'en' ? 'Genuine strength observed on paper (empty array [] if nothing correct)' : '相片中確實做得好的地方（如全卷未作答或全錯請留空陣列 []）'}"],
+  "weaknesses": ["${lang === 'en' ? 'Specific mistake or unattempted question' : '具體失分錯處或漏答題目'}"],
+  "questions": [
+    {
+      "questionNo": "${lang === 'en' ? 'e.g. 1. Cash at bank or Q1' : '項目／題號（如：1. 銀行存款帳 或 Q1）'}",
+      "status": "correct | partial | wrong",
+      "score": 數字,
+      "maxScore": 數字,
+      "studentAnswerRecognized": "${notAttemptedText} 或 逐字辨識到的學生作答內容",
+      "mistakeExplanation": "...",
+      "correctAnswer": "...",
+      "bafsConceptTag": "..."
+    }
+  ]
+}`;
+}
+
+/**
+ * QUOTA-SAVER SINGLE-PASS STRICT PROMPT (1 API call; halves 429 risk while keeping OCR-first discipline)
+ */
+function buildSingleStrictPrompt(assignment: Assignment, lang: AppLang): string {
+  const { categoryLabel, questionsBlock, accountingTAccountGuide } =
+    buildAssignmentContextBlock(assignment);
+  const outputLanguageInstruction = buildOutputLanguageInstruction(lang);
+  const notAttemptedText = lang === 'en' ? 'Not attempted (blank on paper)' : '未作答（紙上留空）';
+
+  return `你是一位資深的香港中學文憑試（HKDSE）BAFS 科閱卷主任。請在「單次嚴謹核對模式」下先完成物理手寫逐字抄寫（ocrTranscript），再嚴格按標準答案評分。
+
+【功課資料】
+- 功課名稱：${assignment.title}${assignment.titleEn ? ` (${assignment.titleEn})` : ''}
+- 類別：${categoryLabel}
+- 總分：${assignment.totalMarks} 分
+- 題目簡介：${assignment.questionSummary}
+${questionsBlock}
+【老師標準答案及評分準則（Marking Scheme）】
+${assignment.markingScheme}
+
+【極重要・嚴禁腦補與幻覺鐵律】
+1. 動手評分前，必須先在 JSON 第一個欄位 ocrTranscript 逐字記錄相片內「肉眼真實見到」的手寫內容（逐題／逐個 T 帳列出借貸兩邊日期、帳名、金額或空白狀況；若某題／T 帳完全空白或未出現，必須寫明 NOT ATTEMPTED / BLANK）。
+2. 凡紙上沒有作答、空白或未見到的題目／T 帳／分錄，一律必須：
+   - status 設為 "wrong"、score 嚴格設為 0；
+   - studentAnswerRecognized 嚴格寫為 "${notAttemptedText}"；
+   - mistakeExplanation 說明「未有作答／紙上留空，故得 0 分」。
+3. 絕對不可將【老師標準答案】當成學生手寫答案寫進 studentAnswerRecognized，亦不可幫學生補上漏寫的日期、金額或論點。
+4. totalScore 必須嚴格等於所有 questions[].score 之精確加總。
+${accountingTAccountGuide}
+${outputLanguageInstruction}
+
+請嚴格只回傳以下 JSON 結構（不要加入任何 Markdown 標記）：
+{
+  "ocrTranscript": "先於此欄位逐項如實謄寫紙上可見手寫文字（未作答請寫 NOT ATTEMPTED / BLANK）",
+  "totalScore": 數字,
   "maxScore": ${assignment.totalMarks},
   "overallFeedback": "${lang === 'en' ? '2-3 sentences of honest overall feedback (mention any unattempted questions clearly)' : '給學生的整體評語（2-3句，必須誠實反映已作答及未作答題目表現）'}",
   "strengths": ["${lang === 'en' ? 'Genuine strength observed on paper (empty array [] if nothing correct)' : '相片中確實做得好的地方（如全卷未作答或全錯請留空陣列 []）'}"],
@@ -512,6 +629,11 @@ function parseGradingJson(
         )
       : Math.max(0, Math.min(maxScore || Infinity, Number(parsed.totalScore) || 0));
 
+  const inlineOcr =
+    typeof parsed.ocrTranscript === 'string' && parsed.ocrTranscript.trim()
+      ? parsed.ocrTranscript.trim()
+      : undefined;
+
   return {
     totalScore: computedSum,
     maxScore,
@@ -521,6 +643,7 @@ function parseGradingJson(
     strengths: Array.isArray(parsed.strengths) ? parsed.strengths.map(String) : [],
     weaknesses: Array.isArray(parsed.weaknesses) ? parsed.weaknesses.map(String) : [],
     questions,
+    ...(inlineOcr ? { ocrTranscript: inlineOcr } : {}),
   };
 }
 
@@ -529,6 +652,8 @@ interface GoogleCallOptions {
   deepThinking?: boolean;
   maxOutputTokens?: number;
   jsonMode?: boolean;
+  maxRetries?: number;
+  onRetryWait?: (msg: string) => void;
 }
 
 function buildGoogleThinkingConfig(
@@ -559,6 +684,7 @@ async function callGoogleEndpoint(
     new Set([preferredModel, ...DEFAULT_MODELS[provider]].filter(Boolean))
   );
   const deepThinking = options.deepThinking ?? false;
+  const maxRetries = options.maxRetries ?? 3;
 
   for (let i = 0; i < candidates.length; i++) {
     const model = candidates[i];
@@ -583,73 +709,98 @@ async function callGoogleEndpoint(
       generationConfig.thinkingConfig = thinkingConfig;
     }
 
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [{ role: 'user', parts }],
-        generationConfig,
-      }),
-    });
+    for (let attempt = 0; attempt <= maxRetries; attempt++) {
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ role: 'user', parts }],
+          generationConfig,
+        }),
+      });
 
-    if (res.status === 404 && i < candidates.length - 1) {
-      continue;
-    }
+      if ((res.status === 429 || res.status === 503) && attempt < maxRetries) {
+        const waitSec = computeRetryWaitSec(res, attempt);
+        options.onRetryWait?.(
+          lang === 'en'
+            ? `Rate limited (${res.status}) on ${model}. Waiting ${waitSec}s before auto-retry (${
+                attempt + 1
+              }/${maxRetries})...`
+            : `遇上免費限流 (${res.status})，正在等候 ${waitSec} 秒後自動重試（第 ${
+                attempt + 1
+              }/${maxRetries} 次）...`
+        );
+        await new Promise((r) => setTimeout(r, waitSec * 1000));
+        continue;
+      }
 
-    if (!res.ok) {
-      const errText = await res.text();
-      if (/location is not supported/i.test(errText)) {
+      if (res.status === 404 && i < candidates.length - 1) {
+        break;
+      }
+
+      if (!res.ok) {
+        const errText = await res.text();
+        const detail = extractErrorDetail(errText);
+        if (/location is not supported/i.test(errText)) {
+          throw new Error(
+            lang === 'en'
+              ? 'AI Studio is not supported from a Hong Kong IP. Please switch to "Google Cloud Express Mode" or "OpenRouter" in Settings.'
+              : '偵測到香港地區不支援 AI Studio 端點，請於「⚙️ 設定」改用「Google Cloud Express Mode（香港免 VPN）」或「OpenRouter」。'
+          );
+        }
+        if (
+          res.status === 401 ||
+          /API keys are not supported|UNAUTHENTICATED|API_KEY_SERVICE_BLOCKED/i.test(errText)
+        ) {
+          throw new Error(
+            lang === 'en'
+              ? `This API key failed Express Mode authentication (${detail}). Please check that it was created under Express Mode with a personal Gmail not previously used on Google Cloud, or switch to OpenRouter.`
+              : `此 API Key 無法在 Express Mode 驗證（${detail}）。請確認使用的是「未曾開通 Google Cloud 的個人 Gmail」所啟用的 Express Mode 金鑰（Google Cloud 左上角須顯示 Express Mode），或改用 OpenRouter。`
+          );
+        }
+        if (res.status === 429) {
+          throw new Error(
+            lang === 'en'
+              ? `Model "${model}" hit Express Mode rate limit (429). Try switching to "gemini-2.5-flash" (Fixed 10 RPM) + Quota-Saver mode, or use OpenRouter. (Detail: ${detail})`
+              : `模型「${model}」暫達 Express Mode 免費限流 (429)。建議改選固定 10 RPM 的「gemini-2.5-flash」＋「省額度嚴謹單步」，或轉用 OpenRouter。（原因：${detail}）`
+          );
+        }
+        if (res.status === 503) {
+          throw new Error(
+            lang === 'en'
+              ? `Model "${model}" is temporarily overloaded (503). Please try again shortly. (Detail: ${detail})`
+              : `模型「${model}」伺服器暫時繁忙 (503)，請稍候再試。（原因：${detail}）`
+          );
+        }
         throw new Error(
           lang === 'en'
-            ? 'AI Studio is not supported from a Hong Kong IP. Please switch to "Google Cloud Express Mode" or "OpenRouter" in Settings.'
-            : '偵測到香港地區不支援 AI Studio 端點，請於「⚙️ 設定」改用「Google Cloud Express Mode（香港免 VPN）」或「OpenRouter」。'
+            ? `AI engine error (${res.status}): ${detail}`
+            : `AI 引擎呼叫失敗 (${res.status})：${detail}`
         );
       }
-      if (
-        res.status === 401 ||
-        /API keys are not supported|UNAUTHENTICATED|API_KEY_SERVICE_BLOCKED/i.test(errText)
-      ) {
+
+      const data = await res.json();
+      const partsOut = data?.candidates?.[0]?.content?.parts;
+      const answerParts = Array.isArray(partsOut)
+        ? partsOut.filter(
+            (p: { thought?: boolean; text?: string }) => !p?.thought && typeof p?.text === 'string'
+          )
+        : [];
+      const rawText = (answerParts.length > 0 ? answerParts : Array.isArray(partsOut) ? partsOut : [])
+        .map((p: { text?: string }) => p?.text || '')
+        .join('')
+        .trim();
+
+      if (!rawText) {
         throw new Error(
           lang === 'en'
-            ? 'This API key failed Express Mode authentication. Please check that it was created under Express Mode with a personal Gmail not previously used on Google Cloud, or switch to OpenRouter.'
-            : '此 API Key 無法在 Express Mode 驗證。請確認使用的是「未曾開通 Google Cloud 的個人 Gmail」所啟用的 Express Mode 金鑰（Google Cloud 控制台左上角須顯示 Express Mode），或改用 OpenRouter。'
+            ? 'Gemini did not return a valid marking response. Please try again.'
+            : 'Gemini 未能回傳有效批改結果，請重試。'
         );
       }
-      if (res.status === 429) {
-        throw new Error(
-          lang === 'en'
-            ? `Model "${model}" hit free-tier per-minute rate limit (429). Please wait ~30 seconds or switch to "gemini-3.1-pro-preview" / "gemini-2.5-pro" in Settings.`
-            : `模型「${model}」暫達免費每分鐘上限（429）。請稍等約 30 秒，或於「⚙️ 設定」改選較穩定的「gemini-3.1-pro-preview」／「gemini-2.5-pro」。`
-        );
-      }
-      throw new Error(
-        lang === 'en'
-          ? `AI engine error (${res.status}): ${errText.slice(0, 200)}`
-          : `AI 引擎呼叫失敗 (${res.status})：${errText.slice(0, 200)}`
-      );
+
+      return { rawText, usedModel: model };
     }
-
-    const data = await res.json();
-    const partsOut = data?.candidates?.[0]?.content?.parts;
-    const answerParts = Array.isArray(partsOut)
-      ? partsOut.filter(
-          (p: { thought?: boolean; text?: string }) => !p?.thought && typeof p?.text === 'string'
-        )
-      : [];
-    const rawText = (answerParts.length > 0 ? answerParts : Array.isArray(partsOut) ? partsOut : [])
-      .map((p: { text?: string }) => p?.text || '')
-      .join('')
-      .trim();
-
-    if (!rawText) {
-      throw new Error(
-        lang === 'en'
-          ? 'Gemini did not return a valid marking response. Please try again.'
-          : 'Gemini 未能回傳有效批改結果，請重試。'
-      );
-    }
-
-    return { rawText, usedModel: model };
   }
 
   throw new Error(
@@ -663,6 +814,8 @@ interface OpenRouterCallOptions {
   temperature?: number;
   maxTokens?: number;
   jsonMode?: boolean;
+  maxRetries?: number;
+  onRetryWait?: (msg: string) => void;
 }
 
 async function callOpenRouterEndpoint(
@@ -685,6 +838,7 @@ async function callOpenRouterEndpoint(
     options.jsonMode !== false &&
     /^(openai|google)\//i.test(model) &&
     !model.endsWith(':free');
+  const maxRetries = options.maxRetries ?? 3;
 
   const postRequest = async (useJsonFormat: boolean): Promise<Response> => {
     const body: Record<string, unknown> = {
@@ -708,68 +862,93 @@ async function callOpenRouterEndpoint(
     });
   };
 
-  let res = await postRequest(shouldUseJsonFormat);
-  if (!res.ok && res.status === 400 && shouldUseJsonFormat) {
-    const firstErr = await res.text();
-    if (/response_format/i.test(firstErr)) {
-      res = await postRequest(false);
-    } else {
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    let res = await postRequest(shouldUseJsonFormat);
+    if (!res.ok && res.status === 400 && shouldUseJsonFormat) {
+      const firstErr = await res.text();
+      if (/response_format/i.test(firstErr)) {
+        res = await postRequest(false);
+      } else {
+        const detail = extractErrorDetail(firstErr);
+        throw new Error(
+          lang === 'en'
+            ? `OpenRouter error (400): ${detail}`
+            : `OpenRouter 呼叫失敗 (400)：${detail}`
+        );
+      }
+    }
+
+    if ((res.status === 429 || res.status === 503) && attempt < maxRetries) {
+      const waitSec = computeRetryWaitSec(res, attempt);
+      options.onRetryWait?.(
+        lang === 'en'
+          ? `OpenRouter rate limited (${res.status}). Waiting ${waitSec}s before auto-retry (${
+              attempt + 1
+            }/${maxRetries})...`
+          : `OpenRouter 遇上限流 (${res.status})，正在等候 ${waitSec} 秒後自動重試（第 ${
+              attempt + 1
+            }/${maxRetries} 次）...`
+      );
+      await new Promise((r) => setTimeout(r, waitSec * 1000));
+      continue;
+    }
+
+    if (!res.ok) {
+      const errText = await res.text();
+      const detail = extractErrorDetail(errText);
+      if (res.status === 401) {
+        throw new Error(
+          lang === 'en'
+            ? `Invalid or disabled OpenRouter API key (${detail}). Please check your key.`
+            : `OpenRouter API Key 無效或已停用（${detail}），請重新檢查金鑰。`
+        );
+      }
+      if (res.status === 402) {
+        throw new Error(
+          lang === 'en'
+            ? `OpenRouter account credit is insufficient for this paid model (${detail}). Please top up credits or switch to a free model.`
+            : `OpenRouter 帳戶餘額不足以呼叫此付費模型（${detail}），請增值或暫時切換免費模型。`
+        );
+      }
+      if (res.status === 429) {
+        throw new Error(
+          lang === 'en'
+            ? `OpenRouter rate limit reached (429). Please wait 30 seconds or switch models. (Detail: ${detail})`
+            : `OpenRouter 暫達請求上限 (429)，請稍等約 30 秒或切換其他模型。（原因：${detail}）`
+        );
+      }
       throw new Error(
         lang === 'en'
-          ? `OpenRouter error (400): ${firstErr.slice(0, 200)}`
-          : `OpenRouter 呼叫失敗 (400)：${firstErr.slice(0, 200)}`
+          ? `OpenRouter error (${res.status}): ${detail}`
+          : `OpenRouter 呼叫失敗 (${res.status})：${detail}`
       );
     }
+
+    const data = await res.json();
+    const msgContent = data?.choices?.[0]?.message?.content;
+    const rawText =
+      typeof msgContent === 'string'
+        ? msgContent.trim()
+        : Array.isArray(msgContent)
+        ? msgContent.map((c: { text?: string }) => c?.text || '').join('').trim()
+        : '';
+
+    if (!rawText) {
+      throw new Error(
+        lang === 'en'
+          ? 'OpenRouter did not return a valid marking response. Please try again.'
+          : 'OpenRouter 未能回傳有效批改結果，請重試。'
+      );
+    }
+
+    return { rawText, usedModel: model };
   }
 
-  if (!res.ok) {
-    const errText = await res.text();
-    if (res.status === 401) {
-      throw new Error(
-        lang === 'en'
-          ? 'Invalid or disabled OpenRouter API key. Please check your key.'
-          : 'OpenRouter API Key 無效或已停用，請重新檢查金鑰。'
-      );
-    }
-    if (res.status === 402) {
-      throw new Error(
-        lang === 'en'
-          ? 'OpenRouter account credit is insufficient for this paid model. Please top up credits or switch to a free model.'
-          : 'OpenRouter 帳戶餘額不足以呼叫此付費模型，請增值或暫時切換免費模型。'
-      );
-    }
-    if (res.status === 429) {
-      throw new Error(
-        lang === 'en'
-          ? 'OpenRouter rate limit reached (429). Please wait 30 seconds and try again.'
-          : 'OpenRouter 暫達每分鐘請求上限（429），請稍等約 30 秒後再提交。'
-      );
-    }
-    throw new Error(
-      lang === 'en'
-        ? `OpenRouter error (${res.status}): ${errText.slice(0, 200)}`
-        : `OpenRouter 呼叫失敗 (${res.status})：${errText.slice(0, 200)}`
-    );
-  }
-
-  const data = await res.json();
-  const msgContent = data?.choices?.[0]?.message?.content;
-  const rawText =
-    typeof msgContent === 'string'
-      ? msgContent.trim()
-      : Array.isArray(msgContent)
-      ? msgContent.map((c: { text?: string }) => c?.text || '').join('').trim()
-      : '';
-
-  if (!rawText) {
-    throw new Error(
-      lang === 'en'
-        ? 'OpenRouter did not return a valid marking response. Please try again.'
-        : 'OpenRouter 未能回傳有效批改結果，請重試。'
-    );
-  }
-
-  return { rawText, usedModel: model };
+  throw new Error(
+    lang === 'en'
+      ? 'OpenRouter rate limit persisted after retries.'
+      : 'OpenRouter 重試多次後仍達上限，請稍後再試。'
+  );
 }
 
 export async function testAIConnection(
@@ -793,7 +972,7 @@ export async function testAIConnection(
         testPrompt,
         [],
         lang,
-        { temperature: 0, maxTokens: 1024 }
+        { temperature: 0, maxTokens: 1024, maxRetries: 0 }
       );
       return {
         ok: true,
@@ -811,7 +990,7 @@ export async function testAIConnection(
       config.model || DEFAULT_MODELS[config.provider][0],
       [{ text: testPrompt }],
       lang,
-      { temperature: 0, deepThinking: false, maxOutputTokens: 1024 }
+      { temperature: 0, deepThinking: false, maxOutputTokens: 1024, maxRetries: 0 }
     );
     return {
       ok: true,
@@ -851,10 +1030,11 @@ function buildGoogleImageParts(prompt: string, images: CompressedImage[]): Recor
 }
 
 /**
- * Two-stage anti-hallucination AI homework grading engine:
- * - Stage 1: Blind OCR transcription (ZERO marking scheme) to record only visibly written text/blank areas
- * - Stage 2: Deep-reasoning verification against BOTH original image(s) + Stage 1 verbatim transcript + Marking Scheme
- * - No API Key: NEVER generates fake marks; returns pending-review state so teacher can batch-grade safely in Dashboard.
+ * High-precision anti-hallucination AI homework grading engine:
+ * - Two-stage mode (default): Blind OCR transcription (zero marking scheme) -> 5s free-tier cooldown -> Deep verification
+ * - Single strict mode (Quota-Saver): 1 call combining strict OCR-first JSON field + marking rules (halves 429 risk)
+ * - Automatic 429/503 exponential backoff retry with live progress callbacks
+ * - No API Key: NEVER generates fake marks; returns pending-review state
  */
 export async function gradeHomeworkWithAI(
   assignment: Assignment,
@@ -865,8 +1045,53 @@ export async function gradeHomeworkWithAI(
   const config = getAIConfig();
   const proxyUrl = import.meta.env.VITE_GEMINI_PROXY_URL || '/api/grade';
 
-  // Mode A: User-configured real AI Vision Provider (Two-Stage Anti-Hallucination)
   if (config.apiKey) {
+    const mode: GradingMode = config.gradingMode || 'two_stage';
+
+    if (mode === 'single_strict') {
+      onProgress?.(
+        lang === 'en'
+          ? 'Quota-Saver Strict Marking: Reading handwriting & verifying rubric (1 call)...'
+          : '省額度嚴謹批改：正在高精度辨識手寫並核對評分準則（單次呼叫）...'
+      );
+      const singlePrompt = buildSingleStrictPrompt(assignment, lang);
+
+      if (config.provider === 'openrouter') {
+        const res = await callOpenRouterEndpoint(
+          config.apiKey,
+          config.model,
+          singlePrompt,
+          images,
+          lang,
+          { temperature: 0.1, maxTokens: 16384, maxRetries: 3, onRetryWait: onProgress }
+        );
+        const parsed = parseGradingJson(res.rawText, assignment, lang);
+        return {
+          ...parsed,
+          gradedBy: `openrouter:${res.usedModel}`,
+          gradedAt: new Date().toISOString(),
+        };
+      }
+
+      const parts = buildGoogleImageParts(singlePrompt, images);
+      const res = await callGoogleEndpoint(
+        config.provider,
+        config.apiKey,
+        config.model,
+        parts,
+        lang,
+        { temperature: 0.1, deepThinking: true, maxOutputTokens: 16384, maxRetries: 3, onRetryWait: onProgress }
+      );
+      const parsed = parseGradingJson(res.rawText, assignment, lang);
+      const prefix = config.provider === 'vertex_express' ? 'vertex-express' : 'ai-studio';
+      return {
+        ...parsed,
+        gradedBy: `${prefix}:${res.usedModel}`,
+        gradedAt: new Date().toISOString(),
+      };
+    }
+
+    // Default: Two-Stage Anti-Hallucination Pipeline
     const blindPrompt = buildBlindOcrPrompt(assignment);
 
     onProgress?.(
@@ -885,7 +1110,7 @@ export async function gradeHomeworkWithAI(
         blindPrompt,
         images,
         lang,
-        { temperature: 0, maxTokens: 8192 }
+        { temperature: 0, maxTokens: 8192, maxRetries: 3, onRetryWait: onProgress }
       );
       rawOcrText = stage1.rawText;
       activeModel = stage1.usedModel;
@@ -897,13 +1122,23 @@ export async function gradeHomeworkWithAI(
         activeModel,
         stage1Parts,
         lang,
-        { temperature: 0, deepThinking: false, maxOutputTokens: 8192 }
+        { temperature: 0, deepThinking: false, maxOutputTokens: 8192, maxRetries: 3, onRetryWait: onProgress }
       );
       rawOcrText = stage1.rawText;
       activeModel = stage1.usedModel;
     }
 
     const ocrTranscript = formatBlindOcrTranscript(rawOcrText, lang);
+
+    const isFreeTier = config.provider === 'vertex_express' || activeModel.endsWith(':free');
+    if (isFreeTier) {
+      onProgress?.(
+        lang === 'en'
+          ? 'Step 1/2 complete! Cooling down 5s to avoid free rate limit before Step 2 verification...'
+          : '步驟 1 辨識完成！稍待 5 秒避開免費限流，再啟動步驟 2 深度核對...'
+      );
+      await new Promise((r) => setTimeout(r, 5000));
+    }
 
     onProgress?.(
       lang === 'en'
@@ -920,7 +1155,7 @@ export async function gradeHomeworkWithAI(
         gradingPrompt,
         images,
         lang,
-        { temperature: 0.1, maxTokens: 16384 }
+        { temperature: 0.1, maxTokens: 16384, maxRetries: 3, onRetryWait: onProgress }
       );
       const parsed = parseGradingJson(stage2.rawText, assignment, lang);
       return {
@@ -938,7 +1173,7 @@ export async function gradeHomeworkWithAI(
       activeModel,
       stage2Parts,
       lang,
-      { temperature: 0.1, deepThinking: true, maxOutputTokens: 16384 }
+      { temperature: 0.1, deepThinking: true, maxOutputTokens: 16384, maxRetries: 3, onRetryWait: onProgress }
     );
     const parsed = parseGradingJson(stage2.rawText, assignment, lang);
     const prefix = config.provider === 'vertex_express' ? 'vertex-express' : 'ai-studio';
@@ -950,7 +1185,7 @@ export async function gradeHomeworkWithAI(
     };
   }
 
-  // Mode B: Optional server-side proxy if configured in a Firebase Hosting setup
+  // Optional server-side proxy if configured in a Firebase Hosting setup
   if (window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1') {
     try {
       const gradingPrompt = buildBafsGradingPrompt(assignment, lang, '');
@@ -978,6 +1213,6 @@ export async function gradeHomeworkWithAI(
     }
   }
 
-  // Mode C: No API key configured -> NEVER fabricate marks or student answers
+  // No API key configured -> NEVER fabricate marks or student answers
   return buildPendingReviewResult(assignment, lang);
 }
