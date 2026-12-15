@@ -67,6 +67,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
 }) => {
   const [codeInput, setCodeInput] = useState(initialCode);
   const [selectedAssignment, setSelectedAssignment] = useState<Assignment | null>(null);
+  const [displayLang, setDisplayLang] = useState<'bilingual' | 'zh' | 'en'>('bilingual');
   const [studentClass, setStudentClass] = useState('4A');
   const [studentAlias, setStudentAlias] = useState('');
   const [photos, setPhotos] = useState<CompressedImage[]>([]);
@@ -333,13 +334,13 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
   }
 
   return (
-    <div className="max-w-2xl mx-auto pb-10 space-y-5">
+    <div className="max-w-3xl mx-auto pb-10 space-y-5">
       {/* Assignment Selector + Online Questions Card */}
       <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6 space-y-4">
         <div>
           <h2 className="text-xl font-bold text-slate-900">學生網上閱題及拍照交功課</h2>
           <p className="text-sm text-slate-500 mt-1">
-            先於下方細閱題目並在白紙寫下簡短答案，再用手機／iPad 拍照上傳，AI 會即時核對並指出錯處。
+            先於下方細閱題目（支援中英對照）並在紙上作答，再用手機／iPad 拍照上傳，AI 會即時核對並指出錯處。
           </p>
         </div>
 
@@ -351,7 +352,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
             type="text"
             value={codeInput}
             onChange={(e) => setCodeInput(e.target.value.toUpperCase())}
-            placeholder="例如：BAFS-BM-01"
+            placeholder="例如：BAFS-AC-01"
             className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 text-base font-mono uppercase"
           />
           {assignments.filter((a) => a.isActive).length > 0 && (
@@ -370,62 +371,182 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
                         : 'bg-slate-50 text-slate-700 border-slate-200 hover:border-indigo-300'
                     }`}
                   >
-                    {a.code}｜{a.title}
+                    {a.code}｜{displayLang === 'en' && a.titleEn ? a.titleEn : a.title}
                   </button>
                 ))}
             </div>
           )}
         </div>
 
-        {selectedAssignment && (
-          <div className="rounded-2xl border border-indigo-200 bg-indigo-50/50 p-4 sm:p-5 space-y-4">
-            <div className="flex flex-wrap items-start justify-between gap-2">
-              <div>
-                <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-700">
-                  <FileText className="w-3.5 h-3.5" />
-                  網上閱讀題目（請在紙上作答後拍照上傳）
-                </div>
-                <h3 className="text-lg font-bold text-slate-900 mt-1">
-                  {selectedAssignment.title}
-                </h3>
-              </div>
-              <div className="text-xs font-medium text-indigo-800 bg-white px-3 py-1.5 rounded-lg border border-indigo-100">
-                滿分：{selectedAssignment.totalMarks} 分 ｜ 截止：{selectedAssignment.dueDate}
-              </div>
-            </div>
+        {selectedAssignment && (() => {
+          const hasBilingual = Boolean(
+            selectedAssignment.titleEn ||
+              selectedAssignment.questions?.some((q) => q.scenarioEn || q.requirementEn)
+          );
+          const isAcct = selectedAssignment.category === 'accounting';
+          const guideText = isAcct
+            ? displayLang === 'en'
+              ? '1. Read the question below → 2. Draw the 5 T-accounts on paper with dates, account names, amounts and balances → 3. Select your class & animal codename and upload a photo.'
+              : displayLang === 'zh'
+              ? '1. 細閱以下題目 → 2. 在白紙畫出 5 個 T 帳並寫上日期、帳名、金額及月底結平 → 3. 揀班別與小動物代號後拍照上傳。'
+              : '1. 細閱以下題目（可切換中英對照／純中文／English）→ 2. 在白紙畫出 5 個 T 帳並以中文或英文作答及結平 → 3. 揀班別與小動物代號後拍照上傳。\n(You may answer in either Traditional Chinese or English on paper.)'
+            : displayLang === 'en'
+            ? '1. Read the questions below → 2. Write brief answers on paper (labelled Q1, Q2, Q3) → 3. Select your class & animal codename and upload a photo.'
+            : displayLang === 'zh'
+            ? '1. 細閱以下題目 → 2. 在白紙寫上題號（Q1、Q2、Q3）及簡短答案 → 3. 揀班別與小動物代號後拍照上傳。'
+            : '1. 細閱以下題目 → 2. 在白紙寫上題號（Q1、Q2、Q3）及簡短答案（中英文皆可）→ 3. 揀班別與小動物代號後拍照上傳。';
 
-            <div className="rounded-xl bg-white/90 border border-indigo-100 px-3.5 py-2.5 text-xs sm:text-sm text-indigo-950">
-              1. 細閱以下題目 → 2. 在白紙／功課簿寫上題號（Q1、Q2、Q3）及簡短答案 → 3. 填寫下方資料並用手機拍照上傳。
-            </div>
-
-            {selectedAssignment.questions && selectedAssignment.questions.length > 0 ? (
-              <div className="space-y-3">
-                {selectedAssignment.questions.map((q, idx) => (
-                  <div
-                    key={idx}
-                    className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm"
-                  >
-                    <div className="flex items-center justify-between text-sm text-slate-600 mb-2 pb-1.5 border-b border-slate-100">
-                      <span className="font-semibold text-slate-900">{q.questionNo}</span>
-                      <span>（{q.marks} 分）</span>
-                    </div>
-                    <p className="font-normal text-[15px] leading-relaxed text-slate-800 whitespace-pre-line">
-                      {q.scenario}
-                    </p>
-                    <p className="mt-3 font-normal text-[15px] leading-relaxed text-slate-800 whitespace-pre-line">
-                      作業要求：{'\n'}
-                      {q.requirement}
-                    </p>
+          return (
+            <div className="rounded-2xl border border-indigo-200 bg-indigo-50/50 p-4 sm:p-5 space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                <div>
+                  <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-700">
+                    <FileText className="w-3.5 h-3.5" />
+                    {displayLang === 'en'
+                      ? 'Read Questions Online (Write answers on paper, then upload photo)'
+                      : '網上閱讀題目（請在紙上作答後拍照上傳）'}
                   </div>
-                ))}
+                  {displayLang !== 'en' && (
+                    <h3 className="text-lg font-bold text-slate-900 mt-1">
+                      {selectedAssignment.title}
+                    </h3>
+                  )}
+                  {displayLang !== 'zh' && selectedAssignment.titleEn && (
+                    <h3
+                      className={
+                        displayLang === 'en'
+                          ? 'text-lg font-bold text-slate-900 mt-1'
+                          : 'text-sm font-semibold text-indigo-800 mt-0.5'
+                      }
+                    >
+                      {selectedAssignment.titleEn}
+                    </h3>
+                  )}
+                </div>
+
+                <div className="flex flex-col sm:items-end gap-2 shrink-0">
+                  <div className="text-xs font-medium text-indigo-800 bg-white px-3 py-1.5 rounded-lg border border-indigo-100">
+                    {displayLang === 'en'
+                      ? `Total: ${selectedAssignment.totalMarks} marks | Due: ${selectedAssignment.dueDate}`
+                      : `滿分：${selectedAssignment.totalMarks} 分 ｜ 截止：${selectedAssignment.dueDate}`}
+                  </div>
+
+                  {hasBilingual && (
+                    <div className="inline-flex bg-white p-0.5 rounded-lg border border-indigo-200 text-xs">
+                      {(
+                        [
+                          { id: 'bilingual', label: '中英對照' },
+                          { id: 'zh', label: '純中文' },
+                          { id: 'en', label: 'English' },
+                        ] as const
+                      ).map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => setDisplayLang(opt.id)}
+                          className={`px-2.5 py-1 rounded-md font-semibold transition ${
+                            displayLang === opt.id
+                              ? 'bg-indigo-600 text-white shadow-sm'
+                              : 'text-slate-600 hover:text-indigo-700'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
               </div>
-            ) : (
-              <div className="bg-white rounded-xl border border-slate-200 p-4 text-[15px] leading-relaxed text-slate-800 whitespace-pre-line font-normal">
-                {selectedAssignment.questionSummary}
+
+              <div className="rounded-xl bg-white/90 border border-indigo-100 px-3.5 py-2.5 text-xs sm:text-sm text-indigo-950 whitespace-pre-line leading-relaxed">
+                {guideText}
               </div>
-            )}
-          </div>
-        )}
+
+              {selectedAssignment.questions && selectedAssignment.questions.length > 0 ? (
+                <div className="space-y-3">
+                  {selectedAssignment.questions.map((q, idx) => {
+                    const hasEn = Boolean(q.scenarioEn || q.requirementEn);
+                    const showBilingual = displayLang === 'bilingual' && hasEn;
+                    const showEnOnly = displayLang === 'en' && hasEn;
+
+                    return (
+                      <div
+                        key={idx}
+                        className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm"
+                      >
+                        <div className="flex items-center justify-between text-sm text-slate-600 mb-3 pb-1.5 border-b border-slate-100">
+                          <span className="font-semibold text-slate-900">
+                            {showBilingual
+                              ? `${q.questionNo} / ${q.questionNoEn || q.questionNo}`
+                              : showEnOnly
+                              ? q.questionNoEn || q.questionNo
+                              : q.questionNo}
+                          </span>
+                          <span>
+                            {showBilingual
+                              ? `（${q.marks} 分 / ${q.marks} marks）`
+                              : showEnOnly
+                              ? `(${q.marks} marks)`
+                              : `（${q.marks} 分）`}
+                          </span>
+                        </div>
+
+                        {showBilingual ? (
+                          <div className="grid md:grid-cols-2 gap-4">
+                            <div>
+                              <p className="font-normal text-[15px] leading-relaxed text-slate-800 whitespace-pre-line">
+                                {q.scenario}
+                              </p>
+                              <p className="mt-3 font-normal text-[15px] leading-relaxed text-slate-800 whitespace-pre-line">
+                                作業要求：{'\n'}
+                                {q.requirement}
+                              </p>
+                            </div>
+                            <div className="pt-3 border-t border-slate-100 md:pt-0 md:border-t-0 md:border-l md:pl-4">
+                              <p className="font-normal text-[15px] leading-relaxed text-slate-800 whitespace-pre-line">
+                                {q.scenarioEn}
+                              </p>
+                              <p className="mt-3 font-normal text-[15px] leading-relaxed text-slate-800 whitespace-pre-line">
+                                Required:{'\n'}
+                                {q.requirementEn}
+                              </p>
+                            </div>
+                          </div>
+                        ) : showEnOnly ? (
+                          <div>
+                            <p className="font-normal text-[15px] leading-relaxed text-slate-800 whitespace-pre-line">
+                              {q.scenarioEn}
+                            </p>
+                            <p className="mt-3 font-normal text-[15px] leading-relaxed text-slate-800 whitespace-pre-line">
+                              Required:{'\n'}
+                              {q.requirementEn}
+                            </p>
+                          </div>
+                        ) : (
+                          <div>
+                            <p className="font-normal text-[15px] leading-relaxed text-slate-800 whitespace-pre-line">
+                              {q.scenario}
+                            </p>
+                            <p className="mt-3 font-normal text-[15px] leading-relaxed text-slate-800 whitespace-pre-line">
+                              作業要求：{'\n'}
+                              {q.requirement}
+                            </p>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="bg-white rounded-xl border border-slate-200 p-4 text-[15px] leading-relaxed text-slate-800 whitespace-pre-line font-normal">
+                  {displayLang === 'en' && selectedAssignment.questionSummaryEn
+                    ? selectedAssignment.questionSummaryEn
+                    : selectedAssignment.questionSummary}
+                </div>
+              )}
+            </div>
+          );
+        })()}
       </div>
 
       {/* Submission Form Card */}

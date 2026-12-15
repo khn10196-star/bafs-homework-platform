@@ -2,21 +2,26 @@ export type SubjectCategory = 'accounting' | 'management' | 'mixed';
 
 export interface AssignmentQuestion {
   questionNo: string;
+  questionNoEn?: string;
   marks: number;
   scenario: string;
+  scenarioEn?: string;
   requirement: string;
+  requirementEn?: string;
 }
 
 export interface Assignment {
   id: string;
-  code: string; // e.g. BAFS-5B-01
+  code: string; // e.g. BAFS-AC-01
   title: string;
+  titleEn?: string;
   targetClass: string; // e.g. 5B, 4A
   totalStudents: number;
   category: SubjectCategory;
   dueDate: string;
   totalMarks: number;
   questionSummary: string;
+  questionSummaryEn?: string;
   questions?: AssignmentQuestion[];
   markingScheme: string;
   createdAt: string;

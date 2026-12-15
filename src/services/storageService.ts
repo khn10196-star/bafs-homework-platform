@@ -40,10 +40,85 @@ if (isFirebaseConfigured) {
   rtdb = getDatabase(app);
 }
 
+const REMOVED_DEMO_IDS = new Set(['asg-acct-01', 'asg-mgmt-01']);
+
+const TACCOUNT_ASSIGNMENT: Assignment = {
+  id: 'asg-taccount-01',
+  code: 'BAFS-AC-01',
+  title: '複式記帳與 T 帳結平練習',
+  titleEn: 'Double-Entry Bookkeeping & Balancing T-Accounts Practice',
+  targetClass: '4A',
+  totalStudents: 30,
+  category: 'accounting',
+  dueDate: '2026-12-18',
+  totalMarks: 25,
+  questionSummary:
+    '共 5 宗交易，開立 5 個 T 帳並於月底結平（滿分 25 分）。每項分錄日期、帳名及數字全對得 2 分；錯日期或錯數字扣 1 分；錯帳名或開錯 T 帳／借貸方向得 0 分；每個 T 帳正確結平得 1 分。',
+  questionSummaryEn:
+    '5 transactions requiring 5 T-accounts balanced off at month end (Total: 25 marks). Each entry: 2 marks if date, account name, amount and Dr/Cr side are all correct; -1 mark for wrong date or wrong amount; 0 marks for wrong account name or wrong T-account/side; 1 mark per T-account correctly balanced off.',
+  questions: [
+    {
+      questionNo: '第 1 題',
+      questionNoEn: 'Question 1',
+      marks: 25,
+      scenario: `啟文文具店於 2026年11月 開業，期內發生以下交易：
+2026年11月1日　東主存入 $50 000 至商業銀行戶口作為開業資本。
+2026年11月6日　向恆通公司賖購貨品 $14 000。
+2026年11月15日　現銷貨品 $22 000，即時收到支票並存入銀行。
+2026年11月24日　以支票償還恆通公司部分欠款 $9 000。
+2026年11月28日　以支票購貨 $6 000。`,
+      scenarioEn: `K Lam Stationery commenced business in November 2026. The following transactions took place during the month:
+Nov 1　The owner deposited $50 000 into the business bank account as capital.
+Nov 6　Purchased goods on credit from Hang Tung Co. for $14 000.
+Nov 15　Sold goods for $22 000 and received a cheque immediately.
+Nov 24　Paid Hang Tung Co. $9 000 by cheque in partial settlement of the amount owed.
+Nov 28　Purchased goods for $6 000 by cheque.`,
+      requirement: `在紙上開立以下 5 個分類帳戶（T 帳）記錄上述交易，並於 2026年11月30日結平所有帳戶（須列明「結餘轉下」及 12月1日「承上結餘」）：
+(1) 銀行存款帳　(2) 資本帳　(3) 購貨帳　(4) 恆通公司帳　(5) 銷貨帳`,
+      requirementEn: `Prepare the following 5 ledger accounts (T-accounts) on paper to record the above transactions, and balance off all accounts as at Nov 30, 2026 (showing both 'Balance c/d' and Dec 1 'Balance b/d'):
+(1) Cash at bank　(2) Capital　(3) Purchases　(4) Hang Tung Co.　(5) Sales`,
+    },
+  ],
+  markingScheme: `【嚴格評分準則（滿分 25 分）】
+一、分錄項目（共 10 項，每項滿分 2 分，合共 20 分）：
+- 日期、對方帳名、數字、T 帳名稱及借貸方向（借/貸 或 Dr/Cr）全部正確：得 2 分。
+- 若 T 帳、借貸方向及對方帳名正確，但「日期錯誤／漏寫」或「數字錯誤」：每犯一項扣 1 分（只錯其一得 1 分；兩者皆錯得 0 分）。
+- 若「對方帳名寫錯」或「入錯 T 帳」或「借貸方向倒轉」：該項一律得 0 分。
+- 術語接受範圍：中文接受「銀行存款／銀行存款帳」、「恆通公司／應付貨款－恆通公司」；英文接受「Cash at bank／Bank」、「Hang Tung Co.／Trade payables — Hang Tung Co.」（不接受單寫「銀行」或「Bank deposits」）。
+
+二、月底結平（共 5 個 T 帳，每個結平 1 分，合共 5 分）：
+- 須於 11月30日（Nov 30）正確寫出「結餘轉下」（Balance c/d）及正確結餘金額、雙邊合計相等，並於反方向寫出 12月1日（Dec 1）「承上結餘」（Balance b/d）方得 1 分。
+- 若漏寫結平、金額算錯、方向錯誤，或只簡寫「轉下／承上」（違背 EDB 2025 規範），該結平得 0 分並需於評語指出。
+
+三、標準答案（5 個 T 帳，試算平衡 Dr $77 000 = Cr $77 000）：
+1. 銀行存款帳 / Cash at bank（9分）：
+   - 借 / Dr：11月1日 (Nov 1) 資本 (Capital) $50 000 [2分]；11月15日 (Nov 15) 銷貨 (Sales) $22 000 [2分]；合計 $72 000；12月1日 (Dec 1) 承上結餘 (Balance b/d) $57 000
+   - 貸 / Cr：11月24日 (Nov 24) 恆通公司 (Hang Tung Co.) $9 000 [2分]；11月28日 (Nov 28) 購貨 (Purchases) $6 000 [2分]；11月30日 (Nov 30) 結餘轉下 (Balance c/d) $57 000 [結平 1分]；合計 $72 000
+
+2. 資本帳 / Capital（3分）：
+   - 借 / Dr：11月30日 (Nov 30) 結餘轉下 (Balance c/d) $50 000 [結平 1分]；合計 $50 000
+   - 貸 / Cr：11月1日 (Nov 1) 銀行存款 (Cash at bank) $50 000 [2分]；合計 $50 000；12月1日 (Dec 1) 承上結餘 (Balance b/d) $50 000
+
+3. 購貨帳 / Purchases（5分）：
+   - 借 / Dr：11月6日 (Nov 6) 恆通公司 (Hang Tung Co.) $14 000 [2分]；11月28日 (Nov 28) 銀行存款 (Cash at bank) $6 000 [2分]；合計 $20 000；12月1日 (Dec 1) 承上結餘 (Balance b/d) $20 000
+   - 貸 / Cr：11月30日 (Nov 30) 結餘轉下 (Balance c/d) $20 000 [結平 1分]；合計 $20 000
+
+4. 恆通公司帳 / Hang Tung Co.（5分）：
+   - 借 / Dr：11月24日 (Nov 24) 銀行存款 (Cash at bank) $9 000 [2分]；11月30日 (Nov 30) 結餘轉下 (Balance c/d) $5 000 [結平 1分]；合計 $14 000
+   - 貸 / Cr：11月6日 (Nov 6) 購貨 (Purchases) $14 000 [2分]；合計 $14 000；12月1日 (Dec 1) 承上結餘 (Balance b/d) $5 000
+
+5. 銷貨帳 / Sales（3分）：
+   - 借 / Dr：11月30日 (Nov 30) 結餘轉下 (Balance c/d) $22 000 [結平 1分]；合計 $22 000
+   - 貸 / Cr：11月15日 (Nov 15) 銀行存款 (Cash at bank) $22 000 [2分]；合計 $22 000；12月1日 (Dec 1) 承上結餘 (Balance b/d) $22 000`,
+  createdAt: '2026-12-15T02:30:00.000Z',
+  isActive: true,
+};
+
 const OWNERSHIP_TEST_ASSIGNMENT: Assignment = {
   id: 'asg-ownership-01',
   code: 'BAFS-BM-01',
   title: '企業擁有權類型短答練習',
+  titleEn: 'Forms of Business Ownership Short Application Practice',
   targetClass: '4A',
   totalStudents: 30,
   category: 'management',
@@ -51,29 +126,46 @@ const OWNERSHIP_TEST_ASSIGNMENT: Assignment = {
   totalMarks: 10,
   questionSummary:
     '共 3 題簡短應用題（滿分 10 分），涵蓋獨資企業、普通合夥、私人有限公司及公眾有限公司的比較。請於網上閱讀題目，在紙上寫下簡短答案（註明題號 Q1、Q2、Q3），再拍照上傳。',
+  questionSummaryEn:
+    '3 short application questions (Total: 10 marks) covering sole proprietorship, general partnership, private limited company and public limited company. Read online, write brief answers on paper (labelled Q1, Q2, Q3), and upload a photo.',
   questions: [
     {
       questionNo: '第 1 題',
+      questionNoEn: 'Question 1',
       marks: 3,
       scenario:
         '志明打算在屯門獨自開設一間小型單車維修店，但擔心日後生意虧損會連累自己名下的私人住宅和個人儲蓄。',
+      scenarioEn:
+        'C Ming plans to open a small bicycle repair shop on his own in Tuen Mun, but worries that future business losses could put his private flat and personal savings at risk.',
       requirement:
         '建議一種最切合志明需要的企業擁有權類型（1 分），並簡述一項主要原因（2 分）。',
+      requirementEn:
+        'Suggest the most suitable form of business ownership for C Ming (1 mark) and briefly state one major reason (2 marks).',
     },
     {
       questionNo: '第 2 題',
+      questionNoEn: 'Question 2',
       marks: 3,
       scenario:
         '美玲經營一間獨資花店，近日訂單大增，她既欠缺足夠資金添置冷藏設備，又分身不暇兼顧日常送貨與帳目管理，於是考慮邀請熟悉營運的朋友家豪成為普通合夥人。',
+      scenarioEn:
+        'M Ling runs a flower shop as a sole proprietor. With surging orders recently, she lacks sufficient capital to buy refrigeration equipment and struggles to handle both daily deliveries and bookkeeping alone. She is considering inviting her friend K Ho, who is experienced in operations, to join as a general partner.',
       requirement: '列舉並簡述美玲邀請家豪加入成為普通合夥人的一項好處（3 分）。',
+      requirementEn:
+        'State and briefly explain one advantage for M Ling of inviting K Ho to join as a general partner (3 marks).',
     },
     {
       questionNo: '第 3 題',
+      questionNoEn: 'Question 3',
       marks: 4,
       scenario:
         '雅晴與數名家人共同擁有一間本地連鎖麵包店，現以私人有限公司形式經營。為了籌集大量資金在全港增設十間分店，雅晴計劃將公司轉為公眾有限公司並申請上市。',
+      scenarioEn:
+        'C Ng and several family members own a local bakery chain currently operating as a private limited company. To raise substantial capital to open ten new branches across Hong Kong, C Ng plans to convert the company into a public limited company and apply for a stock exchange listing.',
       requirement:
         '(a) 指出轉為公眾有限公司如何協助該麵包店達成擴充目標。（2 分）\n(b) 指出轉為公眾有限公司後，該麵包店需要面對的一項限制或代價。（2 分）',
+      requirementEn:
+        '(a) State how converting into a public limited company helps the bakery achieve its expansion goal. (2 marks)\n(b) State one limitation or drawback the bakery will face after becoming a public limited company. (2 marks)',
     },
   ],
   markingScheme: `Q1（3分）：
@@ -97,40 +189,8 @@ Q3（4分）：
 };
 
 const SAMPLE_ASSIGNMENTS: Assignment[] = [
+  TACCOUNT_ASSIGNMENT,
   OWNERSHIP_TEST_ASSIGNMENT,
-  {
-    id: 'asg-acct-01',
-    code: 'BAFS-4A-01',
-    title: '基本會計練習一：複式記帳與日記簿分錄',
-    targetClass: '4A',
-    totalStudents: 28,
-    category: 'accounting',
-    dueDate: '2026-12-18',
-    totalMarks: 10,
-    questionSummary:
-      '共 3 題日記簿分錄：Q1 東主投入資本 $80,000（3分）；Q2 向大華貿易賖購貨品 $12,000（3分）；Q3 以支票支付店舖租金 $6,500（4分）。',
-    markingScheme: `Q1 (3分): 借：銀行存款 $80,000 (1.5分)；貸：資本 $80,000 (1.5分)
-Q2 (3分): 借：購貨 $12,000 (1.5分)；貸：應付貨款－大華貿易 $12,000 (1.5分)。如寫「應收貨款」扣1.5分。
-Q3 (4分): 借：租金 $6,500 (2分)；貸：銀行存款 $6,500 (2分)。如寫「現金」扣1分。`,
-    createdAt: '2026-12-10T09:00:00.000Z',
-    isActive: true,
-  },
-  {
-    id: 'asg-mgmt-01',
-    code: 'BAFS-5B-02',
-    title: '商業管理短答練習：企業擁有權類型與管理職能',
-    targetClass: '5B',
-    totalStudents: 30,
-    category: 'management',
-    dueDate: '2026-12-20',
-    totalMarks: 10,
-    questionSummary:
-      '共 2 題短答題：Q1 列出並解釋有限公司相對獨資企業的兩項優勢（4分）；Q2 結合咖啡店開業個案，說明「計劃」及「控制」職能如何協助經理提升表現（6分）。',
-    markingScheme: `Q1 (4分): 每項優勢 2 分（概念 1 分＋解釋 1 分）：有限債務責任、獨立法人地位／延續性、較容易籌集資金。
-Q2 (6分): 計劃（3分）：訂立明確目標（如首季營業額）及資源／人手分配；控制（3分）：量度實際表現、與標準比較並採取糾正行動。只列名稱不結合個案最多給一半分數。`,
-    createdAt: '2026-12-10T10:30:00.000Z',
-    isActive: true,
-  },
 ];
 
 function normalizeAssignment(a: Assignment): Assignment {
@@ -157,13 +217,50 @@ function sortAssignments(list: Assignment[]): Assignment[] {
   return [...list].sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
 }
 
-function ensureOwnershipAssignment(list: Assignment[]): { list: Assignment[]; changed: boolean } {
-  const existing = list.find((a) => a.id === OWNERSHIP_TEST_ASSIGNMENT.id);
-  if (existing && Array.isArray(existing.questions) && existing.questions.length > 0) {
-    return { list, changed: false };
+function syncBuiltInAssignments(list: Assignment[]): {
+  list: Assignment[];
+  changedIds: string[];
+  removedIds: string[];
+} {
+  const removedIds: string[] = [];
+  const filtered = list.filter((a) => {
+    if (REMOVED_DEMO_IDS.has(a.id)) {
+      removedIds.push(a.id);
+      return false;
+    }
+    return true;
+  });
+
+  const changedIds: string[] = [];
+  let result = [...filtered];
+
+  // Ensure BAFS-AC-01 (T-accounts & balancing) exists with bilingual content
+  const existingTAcc = result.find((a) => a.id === TACCOUNT_ASSIGNMENT.id);
+  if (
+    !existingTAcc ||
+    !existingTAcc.titleEn ||
+    !existingTAcc.questions?.[0]?.scenarioEn
+  ) {
+    result = [TACCOUNT_ASSIGNMENT, ...result.filter((a) => a.id !== TACCOUNT_ASSIGNMENT.id)];
+    changedIds.push(TACCOUNT_ASSIGNMENT.id);
   }
-  const rest = list.filter((a) => a.id !== OWNERSHIP_TEST_ASSIGNMENT.id);
-  return { list: [OWNERSHIP_TEST_ASSIGNMENT, ...rest], changed: true };
+
+  // Ensure BAFS-BM-01 (Business ownership) has bilingual content
+  const existingOwn = result.find((a) => a.id === OWNERSHIP_TEST_ASSIGNMENT.id);
+  if (
+    !existingOwn ||
+    !existingOwn.titleEn ||
+    !existingOwn.questions?.[0]?.scenarioEn
+  ) {
+    result = [...result.filter((a) => a.id !== OWNERSHIP_TEST_ASSIGNMENT.id), OWNERSHIP_TEST_ASSIGNMENT];
+    changedIds.push(OWNERSHIP_TEST_ASSIGNMENT.id);
+  }
+
+  return {
+    list: sortAssignments(result),
+    changedIds,
+    removedIds,
+  };
 }
 
 function ensureSeededLocal(): void {
@@ -179,11 +276,11 @@ function readLocalAssignments(): Assignment[] {
   ensureSeededLocal();
   const raw = localStorage.getItem(ASSIGNMENTS_KEY);
   const parsed = raw ? (JSON.parse(raw) as Assignment[]).map(normalizeAssignment) : [];
-  const { list, changed } = ensureOwnershipAssignment(parsed);
-  if (changed) {
+  const { list, changedIds, removedIds } = syncBuiltInAssignments(parsed);
+  if (changedIds.length > 0 || removedIds.length > 0) {
     localStorage.setItem(ASSIGNMENTS_KEY, JSON.stringify(list));
   }
-  return sortAssignments(list);
+  return list;
 }
 
 function readLocalSubmissions(): Submission[] {
@@ -219,19 +316,26 @@ export async function listAssignments(): Promise<Assignment[]> {
       }
       const val = snap.val() as Record<string, Assignment>;
       const normalized = Object.values(val).map(normalizeAssignment);
-      const { list, changed } = ensureOwnershipAssignment(normalized);
-      if (changed) {
+      const { list, changedIds, removedIds } = syncBuiltInAssignments(normalized);
+
+      if (removedIds.length > 0 || changedIds.length > 0) {
         try {
-          await set(
-            ref(rtdb, `assignments/${OWNERSHIP_TEST_ASSIGNMENT.id}`),
-            JSON.parse(JSON.stringify(OWNERSHIP_TEST_ASSIGNMENT))
-          );
+          for (const remId of removedIds) {
+            await remove(ref(rtdb, `assignments/${remId}`));
+          }
+          for (const chId of changedIds) {
+            const target = list.find((a) => a.id === chId);
+            if (target) {
+              await set(ref(rtdb, `assignments/${chId}`), JSON.parse(JSON.stringify(target)));
+            }
+          }
         } catch (writeErr) {
-          console.warn('RTDB upsert ownership assignment failed:', writeErr);
+          console.warn('RTDB syncBuiltInAssignments failed:', writeErr);
           updateStatusFromError(writeErr);
         }
       }
-      return sortAssignments(list);
+
+      return list;
     } catch (err) {
       console.warn('RTDB listAssignments fallback to local:', err);
       updateStatusFromError(err);
