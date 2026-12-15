@@ -48,7 +48,7 @@ export function buildClassReportStats(
   const conceptMap = new Map<string, { errorCount: number; students: Set<string> }>();
 
   for (const sub of subs) {
-    const label = `${sub.studentClass}(${sub.studentNo}) ${sub.studentName}`;
+    const label = `${sub.studentClass} ${sub.studentName}`;
     for (const q of sub.grading.questions) {
       const entry = qMap.get(q.questionNo) || {
         attempts: 0,
@@ -142,13 +142,16 @@ export function exportClassReportToExcel(stats: ClassReportStats, submissions: S
   // Sheet 2: Student Records
   const filteredSubs = submissions
     .filter((s) => s.assignmentId === stats.assignment.id)
-    .sort((a, b) => Number(a.studentNo) - Number(b.studentNo));
+    .sort((a, b) => {
+      const clsDiff = a.studentClass.localeCompare(b.studentClass);
+      if (clsDiff !== 0) return clsDiff;
+      return (a.submittedAt || '').localeCompare(b.submittedAt || '');
+    });
 
   const studentRows = [
-    ['班別', '學號', '學生代號', '最終分數', '滿分', 'AI原評分', '老師覆核', '提交時間', 'AI整體評語', '老師評語'],
+    ['班別', '學生代號', '最終分數', '滿分', 'AI原評分', '老師覆核', '提交時間', 'AI整體評語', '老師評語'],
     ...filteredSubs.map((s) => [
       s.studentClass,
-      s.studentNo,
       s.studentName,
       getEffectiveScore(s),
       s.grading.maxScore,

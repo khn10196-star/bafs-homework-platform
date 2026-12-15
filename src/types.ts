@@ -50,7 +50,7 @@ export interface Submission {
   assignmentId: string;
   assignmentCode: string;
   studentClass: string;
-  studentNo: string;
+  studentNo?: string; // Optional legacy field; no longer collected for privacy
   studentName: string; // Stores student animal codename (e.g. 熊熊) — never real name
   images: string[]; // Storage URLs or compressed base64 data URLs
   submittedAt: string;

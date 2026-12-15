@@ -194,7 +194,7 @@ export const ClassReportView: React.FC<ClassReportViewProps> = ({
                 <div key={sub.id} className="py-3 flex items-center justify-between gap-3">
                   <div>
                     <div className="font-bold text-sm text-slate-900">
-                      {sub.studentClass} ({sub.studentNo}) {sub.studentName}
+                      {sub.studentClass} {sub.studentName}
                     </div>
                     <div className="text-xs text-slate-500 line-clamp-1 mt-0.5">
                       {sub.grading.weaknesses.join('；') || sub.grading.overallFeedback}

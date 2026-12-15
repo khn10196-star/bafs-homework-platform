@@ -31,7 +31,11 @@ interface StudentPortalProps {
   onSubmissionCreated: (submission: Submission) => void;
 }
 
-const CLASSES = ['4A', '4B', '4C', '5A', '5B', '5C', '6A', '6B'];
+const CLASSES = [
+  '4A', '4B', '4C', '4D',
+  '5A', '5B', '5C', '5D',
+  '6A', '6B', '6C', '6D',
+];
 
 const ANIMAL_ALIASES = [
   { emoji: '🐻', name: '熊熊' },
@@ -64,7 +68,6 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
   const [codeInput, setCodeInput] = useState(initialCode);
   const [selectedAssignment, setSelectedAssignment] = useState<Assignment | null>(null);
   const [studentClass, setStudentClass] = useState('4A');
-  const [studentNo, setStudentNo] = useState('');
   const [studentAlias, setStudentAlias] = useState('');
   const [photos, setPhotos] = useState<CompressedImage[]>([]);
   const [isCompressing, setIsCompressing] = useState(false);
@@ -133,10 +136,6 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
       setErrorMsg('請先輸入有效的功課碼，或點選下方開放中的功課。');
       return;
     }
-    if (!studentNo.trim()) {
-      setErrorMsg('請填寫學號。');
-      return;
-    }
     if (!studentAlias) {
       setErrorMsg('請從下方 20 個小動物代號中選擇一個。');
       return;
@@ -161,7 +160,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
         assignmentId: selectedAssignment.id,
         assignmentCode: selectedAssignment.code,
         studentClass,
-        studentNo: studentNo.trim().padStart(2, '0'),
+        studentNo: '',
         studentName: studentAlias,
         images: storedUrls,
         submittedAt: new Date().toISOString(),
@@ -222,7 +221,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
                   : '模擬 AI 批改結果（示範模式）'}
               </span>
               <h2 className="text-xl font-bold mt-1">
-                {resultSubmission.studentClass} ({resultSubmission.studentNo}) {resultSubmission.studentName}
+                {resultSubmission.studentClass} {resultSubmission.studentName}
               </h2>
               <p className="text-sm opacity-90 mt-0.5">{selectedAssignment?.title}</p>
             </div>
@@ -435,41 +434,27 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
           {/* Step 2: Student Info (Anonymous Codename) */}
           <div className="space-y-4">
             <label className="block text-sm font-semibold text-slate-700">
-              2. 學生資料（免填真實姓名）
+              2. 學生資料（免填姓名及學號）
             </label>
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <span className="block text-xs text-slate-500 mb-1">班別</span>
-                <select
-                  value={studentClass}
-                  onChange={(e) => setStudentClass(e.target.value)}
-                  className="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-medium"
-                >
-                  {CLASSES.map((c) => (
-                    <option key={c} value={c}>
-                      {c}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <span className="block text-xs text-slate-500 mb-1">學號</span>
-                <input
-                  type="number"
-                  min={1}
-                  max={45}
-                  value={studentNo}
-                  onChange={(e) => setStudentNo(e.target.value)}
-                  placeholder="如 08"
-                  className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm"
-                />
-              </div>
+            <div>
+              <span className="block text-xs text-slate-500 mb-1">班別（4A–6D）</span>
+              <select
+                value={studentClass}
+                onChange={(e) => setStudentClass(e.target.value)}
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-medium"
+              >
+                {CLASSES.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
             </div>
 
             <div>
               <div className="flex items-center justify-between gap-2 mb-2">
                 <span className="text-xs font-medium text-slate-600">
-                  選擇你的小動物代號（毋須填寫真實姓名）
+                  選擇你的小動物代號（毋須填寫真實姓名及學號）
                   {studentAlias && (
                     <span className="ml-1.5 text-indigo-700 font-bold">
                       已選：{studentAlias}

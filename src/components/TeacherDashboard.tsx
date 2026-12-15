@@ -247,7 +247,7 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
               <table className="w-full text-sm text-left">
                 <thead className="bg-slate-50 text-slate-600 text-xs uppercase">
                   <tr>
-                    <th className="px-4 py-3">班別／學號／代號</th>
+                    <th className="px-4 py-3">班別／代號</th>
                     <th className="px-4 py-3">得分</th>
                     <th className="px-4 py-3">AI 主要錯處摘要</th>
                     <th className="px-4 py-3">狀態</th>
@@ -262,7 +262,7 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
                     return (
                       <tr key={sub.id} className="hover:bg-slate-50/80 transition">
                         <td className="px-4 py-3 font-semibold text-slate-900 whitespace-nowrap">
-                          {sub.studentClass} ({sub.studentNo}) {sub.studentName}
+                          {sub.studentClass} {sub.studentName}
                         </td>
                         <td className="px-4 py-3 whitespace-nowrap">
                           <span
@@ -556,7 +556,7 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
             <div className="sticky top-0 bg-white border-b border-slate-200 px-5 py-4 flex items-center justify-between z-10">
               <div>
                 <h3 className="font-bold text-lg text-slate-900">
-                  {inspectingSub.studentClass} ({inspectingSub.studentNo}) {inspectingSub.studentName} — AI 批改詳情
+                  {inspectingSub.studentClass} {inspectingSub.studentName} — AI 批改詳情
                 </h3>
                 <p className="text-xs text-slate-500">
                   功課碼：{inspectingSub.assignmentCode} ｜ 提交時間：
