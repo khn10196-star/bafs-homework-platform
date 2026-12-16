@@ -297,7 +297,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ lang, onClose, onS
               (isEn ? (
                 <>
                   <div className="font-bold text-indigo-950">
-                    Strongest Handwriting OCR: OpenRouter (HK Direct, Optional US$5 Cap)
+                    OpenRouter HK Direct Guide (No VPN, Optional US$5 Cap)
                   </div>
                   <ol className="list-decimal pl-4 space-y-1">
                     <li>
@@ -311,18 +311,26 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ lang, onClose, onS
                         openrouter.ai/keys
                         <ExternalLink className="w-3 h-3" />
                       </a>{' '}
-                      and click <strong>Create Key</strong> (can set a strict credit limit such as US$5).
+                      and click <strong>Create Key</strong> (you can set a credit limit like US$5). Copy the key immediately when shown.
                     </li>
                     <li>
-                      Unlocks <code>anthropic/claude-opus-5.5</code> (#1 measured scanned OCR accuracy at ~HK$0.15/paper, ~HK$4.5 for a 30-student class), <code>google/gemini-4-carbon</code>, and <code>anthropic/claude-sonnet-5.5</code> (~HK$0.07/paper).
+                      <strong>Important for Hong Kong:</strong> Anthropic (Claude), OpenAI (GPT), and Google Gemini endpoints return <code>403</code> on HK IPs. Pick an <strong>HK Direct</strong> model from the top of the list instead:
+                      <ul className="list-disc pl-4 mt-1 space-y-0.5">
+                        <li>
+                          <strong>Free Trial (no card):</strong> <code>nvidia/nemotron-3.5-super-vl:free</code> or <code>meta/muse-ember-1.1:free</code>
+                        </li>
+                        <li>
+                          <strong>Highest Accuracy Paid (~HK$0.03–0.08/paper, US$5 lasts 500–1,000+ papers):</strong> <code>qwen/qwen4-max</code>, <code>x-ai/grok-4.7</code>, <code>z-ai/glm-5.4</code>, or <code>deepseek/deepseek-v4.1-flash</code>
+                        </li>
+                      </ul>
                     </li>
-                    <li>Paste your <code>sk-or-v1-...</code> key, test connection, and save.</li>
+                    <li>Paste your <code>sk-or-v1-...</code> key, click "Test Connection", and save.</li>
                   </ol>
                 </>
               ) : (
                 <>
                   <div className="font-bold text-indigo-950">
-                    最強手寫辨識方案：OpenRouter（香港直連・可設 US$5 消費上限）
+                    OpenRouter 香港免 VPN 實戰設定（可設 US$5 上限）
                   </div>
                   <ol className="list-decimal pl-4 space-y-1">
                     <li>
@@ -336,12 +344,20 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ lang, onClose, onS
                         openrouter.ai/keys
                         <ExternalLink className="w-3 h-3" />
                       </a>{' '}
-                      登入並按 <strong>Create Key</strong>（可自設例如 US$5 上限防止超支）。
+                      登入並按 <strong>Create Key</strong>（建議在 Credit limit 填 <code>5</code> 防超支），建好後立即複製整條金鑰。
                     </li>
                     <li>
-                      可選全球實測手寫 OCR 第一名的 <code>anthropic/claude-opus-5.5</code>（約 HK$0.15/份，全班 30 份僅約 HK$4–5）、<code>google/gemini-4-carbon</code> 或性價比極高的 <code>anthropic/claude-sonnet-5.5</code>（約 HK$0.07/份）。
+                      <strong>香港地區必讀：</strong>Claude、GPT 及 Google Gemini 會被上游鎖區回傳 <code>403</code>。請選用清單頂部的<strong>「香港直連」</strong>模型：
+                      <ul className="list-disc pl-4 mt-1 space-y-0.5">
+                        <li>
+                          <strong>免增值免費試用：</strong>揀 <code>nvidia/nemotron-3.5-super-vl:free</code> 或 <code>meta/muse-ember-1.1:free</code>
+                        </li>
+                        <li>
+                          <strong>高精度旗艦（約 HK$0.03–0.08/份，US$5 夠改 500–1,000+ 份）：</strong>推薦 <code>qwen/qwen4-max</code>、<code>x-ai/grok-4.7</code>、<code>z-ai/glm-5.4</code> 或超抵 <code>deepseek/deepseek-v4.1-flash</code>
+                        </li>
+                      </ul>
                     </li>
-                    <li>貼入 <code>sk-or-v1-...</code> 金鑰，按「測試連線」後儲存。</li>
+                    <li>貼入 <code>sk-or-v1-...</code> 金鑰，按「測試連線」確認通過後儲存。</li>
                   </ol>
                 </>
               ))}
@@ -430,7 +446,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ lang, onClose, onS
                 }}
                 placeholder={
                   provider === 'openrouter'
-                    ? 'e.g. anthropic/claude-opus-5.5'
+                    ? 'e.g. qwen/qwen4-max'
                     : 'e.g. gemini-3.1-pro-preview'
                 }
                 className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-mono"

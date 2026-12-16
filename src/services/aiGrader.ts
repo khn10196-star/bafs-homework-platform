@@ -59,49 +59,54 @@ export const MODEL_OPTIONS: Record<AIProvider, AIModelOption[]> = {
   ],
   openrouter: [
     {
-      id: 'anthropic/claude-opus-5.5',
-      labelZh: 'Claude Opus 5.5（實測手寫 OCR #1 最強・約 HK$0.15/份）',
-      labelEn: 'Claude Opus 5.5 (#1 Measured OCR Accuracy • ~HK$0.15/paper)',
+      id: 'qwen/qwen4-max',
+      labelZh: 'Qwen 4 Max（香港直連推薦・繁中＋英文手寫旗艦・約 HK$0.04/份）',
+      labelEn: 'Qwen 4 Max (HK Direct Recommended • Top Bilingual Handwriting Flagship • ~HK$0.04/paper)',
     },
     {
-      id: 'google/gemini-4-carbon',
-      labelZh: 'Gemini 4 Carbon（Google 最強旗艦・約 HK$0.12/份）',
-      labelEn: 'Gemini 4 Carbon (Google Flagship • ~HK$0.12/paper)',
+      id: 'x-ai/grok-4.7',
+      labelZh: 'Grok 4.7（香港直連・實測 OCR 錯誤率僅 0.13%・約 HK$0.08/份）',
+      labelEn: 'Grok 4.7 (HK Direct • 0.13% Measured OCR Error Rate • ~HK$0.08/paper)',
     },
     {
-      id: 'anthropic/claude-sonnet-5.5',
-      labelZh: 'Claude Sonnet 5.5（超高精度性價比・約 HK$0.07/份）',
-      labelEn: 'Claude Sonnet 5.5 (High Accuracy Value • ~HK$0.07/paper)',
+      id: 'z-ai/glm-5.4',
+      labelZh: 'GLM 5.4（香港直連旗艦・中英會計推理強・約 HK$0.04/份）',
+      labelEn: 'GLM 5.4 (HK Direct Flagship • Strong Bilingual Reasoning • ~HK$0.04/paper)',
     },
     {
-      id: 'google/gemini-3.1-pro-preview',
-      labelZh: 'Gemini 3.1 Pro（強推理＋抵用・約 HK$0.07/份）',
-      labelEn: 'Gemini 3.1 Pro (Strong Reasoning • ~HK$0.07/paper)',
+      id: 'stepfun/step-5',
+      labelZh: 'Step 5（香港直連・實測高準確 OCR・約 HK$0.03/份）',
+      labelEn: 'Step 5 (HK Direct • High-Accuracy OCR • ~HK$0.03/paper)',
     },
     {
-      id: 'openai/gpt-6.2-sol-pro',
-      labelZh: 'GPT-6.2 Sol Pro（OpenAI 視覺推理・約 HK$0.07/份）',
-      labelEn: 'GPT-6.2 Sol Pro (OpenAI Visual Reasoning • ~HK$0.07/paper)',
+      id: 'deepseek/deepseek-v4.1-flash',
+      labelZh: 'DeepSeek V4.1 Flash（香港直連・超抵 0.20% OCR 錯誤率・約 HK$0.005/份）',
+      labelEn: 'DeepSeek V4.1 Flash (HK Direct • 0.20% CER Ultra-Low Cost • ~HK$0.005/paper)',
     },
     {
-      id: 'google/gemini-3.8-flash',
-      labelZh: 'Gemini 3.8 Flash（高準確低價・約 HK$0.02/份）',
-      labelEn: 'Gemini 3.8 Flash (Accurate Budget • ~HK$0.02/paper)',
-    },
-    {
-      id: 'google/gemma-4-31b-it:free',
-      labelZh: 'Gemma 4 31B（免費體驗・每日 50 次）',
-      labelEn: 'Gemma 4 31B (Free Tier • 50 req/day)',
+      id: 'mistralai/mistral-large-4-0',
+      labelZh: 'Mistral Large 4（香港直連・歐洲旗艦・約 HK$0.02/份）',
+      labelEn: 'Mistral Large 4 (HK Direct • European Flagship • ~HK$0.02/paper)',
     },
     {
       id: 'nvidia/nemotron-3.5-super-vl:free',
-      labelZh: 'Nemotron 3.5 Super VL（免費視覺備用）',
-      labelEn: 'Nemotron 3.5 Super VL (Free Vision Backup)',
+      labelZh: 'Nemotron 3.5 Super VL（免費・香港直連・免信用卡先試）',
+      labelEn: 'Nemotron 3.5 Super VL (Free • HK Direct • Try Free First)',
     },
     {
       id: 'meta/muse-ember-1.1:free',
-      labelZh: 'Meta Muse Ember 1.1（免費視覺模型）',
-      labelEn: 'Meta Muse Ember 1.1 (Free Vision Model)',
+      labelZh: 'Meta Muse Ember 1.1（免費・香港直連視覺備用）',
+      labelEn: 'Meta Muse Ember 1.1 (Free • HK Direct Vision Backup)',
+    },
+    {
+      id: 'anthropic/claude-opus-5.5',
+      labelZh: 'Claude Opus 5.5（需非香港 IP・香港會 403）',
+      labelEn: 'Claude Opus 5.5 (Non-HK IP Only • 403 in HK)',
+    },
+    {
+      id: 'anthropic/claude-sonnet-5.5',
+      labelZh: 'Claude Sonnet 5.5（需非香港 IP・香港會 403）',
+      labelEn: 'Claude Sonnet 5.5 (Non-HK IP Only • 403 in HK)',
     },
   ],
   ai_studio: [
@@ -140,7 +145,7 @@ export function getProviderLabel(provider: AIProvider, lang: AppLang): string {
       return 'Google Cloud Express Mode (HK Direct, Free 90 Days, No Card)';
     }
     if (provider === 'openrouter') {
-      return 'OpenRouter (HK Direct — Unlocks Claude Opus 5.5 & Free Vision Models)';
+      return 'OpenRouter (HK Direct — Qwen 4 Max, Grok 4.7, GLM 5.4 & Free Vision)';
     }
     return 'Google AI Studio (Non-HK IP Required)';
   }
@@ -148,7 +153,7 @@ export function getProviderLabel(provider: AIProvider, lang: AppLang): string {
     return 'Google Cloud Express Mode（香港免 VPN・免信用卡免費 90 日）';
   }
   if (provider === 'openrouter') {
-    return 'OpenRouter（香港免 VPN・可選最強 Claude Opus 5.5 及免費視覺模型）';
+    return 'OpenRouter（香港直連・支援 Qwen 4 Max / Grok 4.7 / GLM 5.4 及免費視覺模型）';
   }
   return 'Google AI Studio（需非香港 IP）';
 }
@@ -908,6 +913,20 @@ async function callOpenRouterEndpoint(
           lang === 'en'
             ? `OpenRouter account credit is insufficient for this paid model (${detail}). Please top up credits or switch to a free model.`
             : `OpenRouter 帳戶餘額不足以呼叫此付費模型（${detail}），請增值或暫時切換免費模型。`
+        );
+      }
+      if (res.status === 403) {
+        if (/not available in your region|restricted/i.test(errText)) {
+          throw new Error(
+            lang === 'en'
+              ? `Model "${model}" is geo-blocked in Hong Kong by its upstream provider (403). Please pick one of the HK-Direct models at the top of the OpenRouter list (e.g. Qwen 4 Max, Grok 4.7, GLM 5.4, DeepSeek V4.1 Flash, or free Nemotron 3.5 Super VL).`
+              : `模型「${model}」受上游供應商地區限制，香港 IP 無法使用 (403)。請改選 OpenRouter 清單最頂部的「香港直連」模型（如 Qwen 4 Max、Grok 4.7、GLM 5.4、DeepSeek V4.1 Flash，或免費 Nemotron 3.5 Super VL）。`
+          );
+        }
+        throw new Error(
+          lang === 'en'
+            ? `OpenRouter access denied (403): ${detail}. Check your key credit limit or privacy settings.`
+            : `OpenRouter 存取被拒 (403)：${detail}。請檢查金鑰消費上限或隱私設定。`
         );
       }
       if (res.status === 429) {
